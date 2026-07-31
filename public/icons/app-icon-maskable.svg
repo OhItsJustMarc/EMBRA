@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Critical Facilities Lab</title>
+  <rect width="128" height="128" fill="#0c1b2a" />
+  <path d="M30 91V42h18v49m16 0V28h18v63m16 0V55H80v36" fill="none" stroke="#73d0d6" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" />
+  <path d="M23 97h82" stroke="#eef5fb" stroke-linecap="round" stroke-width="7" />
+</svg>

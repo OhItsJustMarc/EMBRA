@@ -1,0 +1,13 @@
+Read `AGENTS.md`, `CURRENT_TASK.md`, and `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md` before changing anything.
+
+Inspect the repository, then provide a concise plan covering:
+
+1. Requirements addressed
+2. Proposed source tree
+3. Dependencies and justification
+4. Tests to add
+5. Risks or conflicts
+
+Implement only the active phase in `CURRENT_TASK.md`.
+
+Run every supported verification command. Fix failures before stopping. Do not implement future phases early. At completion, provide the report required by `AGENTS.md`.

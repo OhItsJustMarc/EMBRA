@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "0.1.0",
+  "documentType": "facility",
+  "id": "mvp01-training-facility",
+  "name": "MVP 0.1 Electrical and Mechanical Training Facility",
+  "equipment": [
+    {
+      "id": "UTILITY-A",
+      "type": "UTILITY_SOURCE",
+      "normalState": "AVAILABLE"
+    },
+    {
+      "id": "MAIN-A",
+      "type": "BREAKER",
+      "normalPosition": "CLOSED"
+    },
+    {
+      "id": "TRANSFORMER-A",
+      "type": "TRANSFORMER",
+      "primaryVoltageV": 13800,
+      "secondaryVoltageV": 480,
+      "ratingKva": 2500
+    },
+    {
+      "id": "CRITICAL-BUS-A",
+      "type": "BUS",
+      "voltageV": 480
+    },
+    {
+      "id": "GENERATOR-A",
+      "type": "GENERATOR",
+      "ratingKw": 2000,
+      "normalState": "STOPPED"
+    },
+    {
+      "id": "GEN-BREAKER-A",
+      "type": "BREAKER",
+      "normalPosition": "OPEN"
+    },
+    {
+      "id": "UPS-A",
+      "type": "UPS",
+      "ratingKw": 1000,
+      "batteryRuntimeMinutes": 10
+    },
+    {
+      "id": "CRITICAL-LOAD",
+      "type": "LOAD",
+      "demandKw": 600
+    },
+    {
+      "id": "MECH-DIST",
+      "type": "LOAD",
+      "demandKw": 300
+    },
+    {
+      "id": "CHWP-1",
+      "type": "PUMP",
+      "nominalFlowLps": 45
+    },
+    {
+      "id": "CHILLER-1",
+      "type": "CHILLER",
+      "coolingCapacityKw": 900
+    },
+    {
+      "id": "CHW-VALVE-1",
+      "type": "VALVE",
+      "normalPositionPercent": 70
+    },
+    {
+      "id": "CRAH-1",
+      "type": "CRAH",
+      "coolingCapacityKw": 800
+    }
+  ],
+  "connections": [
+    [
+      "UTILITY-A",
+      "MAIN-A"
+    ],
+    [
+      "MAIN-A",
+      "TRANSFORMER-A"
+    ],
+    [
+      "TRANSFORMER-A",
+      "CRITICAL-BUS-A"
+    ],
+    [
+      "GENERATOR-A",
+      "GEN-BREAKER-A"
+    ],
+    [
+      "GEN-BREAKER-A",
+      "CRITICAL-BUS-A"
+    ],
+    [
+      "CRITICAL-BUS-A",
+      "UPS-A"
+    ],
+    [
+      "UPS-A",
+      "CRITICAL-LOAD"
+    ],
+    [
+      "CRITICAL-BUS-A",
+      "MECH-DIST"
+    ],
+    [
+      "MECH-DIST",
+      "CHWP-1"
+    ],
+    [
+      "MECH-DIST",
+      "CHILLER-1"
+    ],
+    [
+      "MECH-DIST",
+      "CRAH-1"
+    ],
+    [
+      "CHWP-1",
+      "CHILLER-1"
+    ],
+    [
+      "CHILLER-1",
+      "CHW-VALVE-1"
+    ],
+    [
+      "CHW-VALVE-1",
+      "CRAH-1"
+    ],
+    [
+      "CRAH-1",
+      "CHWP-1"
+    ]
+  ]
+}

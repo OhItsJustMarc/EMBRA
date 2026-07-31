@@ -1,0 +1,10 @@
+dist/
+dist-portable/
+node_modules/
+playwright-report/
+release/
+test-results/
+
+# Supplied phase authority and facility/scenario definitions are preserved verbatim.
+CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md
+content/**/*.json

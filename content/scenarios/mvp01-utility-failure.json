@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "0.1.0",
+  "documentType": "scenario",
+  "id": "mvp01-utility-failure",
+  "name": "Utility Failure and Mechanical Recovery",
+  "facilityId": "mvp01-training-facility",
+  "scheduledEvents": [
+    {
+      "timeMs": 5000,
+      "type": "SOURCE_UNAVAILABLE",
+      "targetId": "UTILITY-A"
+    }
+  ],
+  "objectives": [
+    "Maintain Critical Load",
+    "Transfer Critical Bus A to Generator A",
+    "Restore chilled-water flow",
+    "Restore CRAH cooling",
+    "Reach stable emergency operation"
+  ],
+  "requiredFailureVariants": [
+    "GENERATOR_FAILED_TO_START",
+    "MAIN_BREAKER_FAILED_TO_OPEN",
+    "GENERATOR_BREAKER_FAILED_TO_CLOSE",
+    "BREAKER_INDICATION_MISMATCH",
+    "BREAKER_CONTROL_POWER_LOSS",
+    "UPS_BATTERY_LOW",
+    "UPS_BATTERY_DEPLETED",
+    "ELECTRICAL_OVERLOAD",
+    "PUMP_FAILED_TO_START",
+    "FLOW_SWITCH_FAILED",
+    "CHILLER_FAILED_TO_ENABLE",
+    "CHILLER_TRIPPED",
+    "CRAH_FAN_FAILED",
+    "VALVE_STUCK_CLOSED",
+    "VALVE_INDICATION_MISMATCH",
+    "AUTOMATION_TIMEOUT"
+  ]
+}
