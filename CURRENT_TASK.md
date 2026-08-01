@@ -1,65 +1,36 @@
-# Current Task — Phase 1 UI Shell
+# Current Task — Phase 2 Shared Simulation Kernel
 
-Implement only Phase 1 from `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`.
+Implement only Phase 2 from `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`.
 
-Required UI:
+Goal: create the deterministic headless simulation engine. Keep all simulation and domain logic outside React so the Phase 1 UI remains a presentation layer.
 
-- Responsive application shell
-- Header with facility name, mode, simulation time, and run controls
-- Electrical Studio navigation
-- Mechanical Studio navigation
-- Equipment inspector
-- Automation and logic panel
-- Active alarms panel
-- Event timeline
-- Failure-injection panel
-- Fixed SVG electrical diagram
-- Fixed SVG mechanical diagram
-- Desktop layout
-- 1280×800 Android-tablet layout
-- Keyboard and touch accessibility
-- Primary touch targets at least 44×44 CSS pixels
+Required deliverables:
 
-Use mocked, read-only equipment state.
+- Simulation clock
+- Scheduler
+- Command/result types
+- Event catalog
+- Runtime state
+- Snapshots and replay
+- Restricted rule evaluator
+- Permissives and interlocks
+- Timers
+- Finite-state controller runtime
+- Alarm engine
+- Failure engine
+- Stabilization loop
+- Oscillation detection
+- State checksum
 
-Do not implement:
+Phase 2 gate:
 
-- Simulation kernel
-- Breaker logic
-- Generator logic
-- UPS logic
-- Pump logic
-- Chiller logic
-- CRAH logic
-- Automation execution
-- Failure behavior
-- Scenario execution
-- Thermal or rack models
-- Topology editing
+- Kernel tests run without React.
+- Identical inputs produce identical state and event order.
+- No domain code uses wall-clock time.
+- Every state change generates an event.
+- Invalid rules and paths fail clearly.
+- Snapshot restore and replay tests pass.
 
-Keep state types and component boundaries ready for the later headless simulation kernel.
+Do not implement Phase 3 electrical equipment logic, Phase 4 mechanical equipment logic, integrated scenarios, thermal or rack models, assessment, procedures, cloud functionality, multiplayer features, or topology editing.
 
-Run all applicable verification commands:
-
-```bash
-npm run typecheck
-npm run lint
-npm run format:check
-npm run test
-npm run build
-npm run test:e2e
-npm run package
-```
-
-Add Playwright coverage for:
-
-- Electrical and Mechanical Studio navigation
-- Equipment selection
-- Inspector updates
-- Alarm and timeline panels
-- 1280×800 layout
-- 44×44 touch targets
-- Keyboard navigation
-- Offline reload
-
-Stop after the complete Phase 1 gate passes. Provide the completion report required by `AGENTS.md`.
+Before changing code, read `AGENTS.md`, this task file, `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`, the Phase 0 architecture documents, and the Phase 1 HMI boundaries. Inspect the repository, state the smallest implementation plan, add or update tests, implement only Phase 2, run all applicable verification commands, and provide the completion report required by `AGENTS.md`.
