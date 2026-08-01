@@ -15,7 +15,7 @@ const archivePath = resolve(releaseDirectory, 'critical-facilities-lab-phase0.zi
 
 const packageEntries = [
   ['dist', 'www'],
-  ['scripts/static_server.py', 'server.py'],
+  ['scripts/local_server.py', 'local_server.py'],
   ['portable/launch.bat', 'launch.bat'],
   ['portable/launch.sh', 'launch.sh'],
   ['portable/Install Desktop Shortcut.bat', 'Install Desktop Shortcut.bat'],
@@ -41,7 +41,7 @@ async function verifyStagingDirectory() {
     'www/index.html',
     'www/sw.js',
     'www/manifest.webmanifest',
-    'server.py',
+    'local_server.py',
     'launch.bat',
     'launch.sh',
     'Install Desktop Shortcut.bat',
@@ -78,7 +78,7 @@ async function verifyArchive() {
   const expectedEntries = new Set([
     'critical-facilities-lab/www/index.html',
     'critical-facilities-lab/www/sw.js',
-    'critical-facilities-lab/server.py',
+    'critical-facilities-lab/local_server.py',
     'critical-facilities-lab/launch.bat',
     'critical-facilities-lab/launch.sh',
     'critical-facilities-lab/Install Desktop Shortcut.bat',

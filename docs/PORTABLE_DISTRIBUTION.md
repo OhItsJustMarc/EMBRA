@@ -15,8 +15,8 @@ Requirements:
 
 - A current desktop browser with service-worker support.
 - Python 3 available as `py -3` or `python` on Windows, or `python3` on macOS/Linux.
-- Local TCP port 8000 available. Set `APP_PORT` before running either launcher to use another
-  port.
+- Local TCP port 8000 available on Windows. The macOS/Linux launcher accepts `APP_PORT` to use
+  another port.
 
 Keep the terminal or command window open while using the app. On Windows, press `Ctrl+C` or
 close the launcher command window to stop the server; this also closes its local port. The server

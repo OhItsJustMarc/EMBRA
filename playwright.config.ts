@@ -14,7 +14,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'python scripts/static_server.py --directory dist --port 43173',
+    command: 'python scripts/local_server.py --directory dist --port 43173',
     port: 43173,
     reuseExistingServer: false,
     timeout: 30_000,

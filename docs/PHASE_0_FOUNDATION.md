@@ -10,7 +10,7 @@ scenario behavior. The only rendered page is a smoke-test page.
 
 - Vite emits static files only.
 - The generated service worker precaches local build assets for offline reload.
-- `scripts/static_server.py` serves static files and client-side routes only. It contains no
+- `scripts/local_server.py` serves static files and client-side routes only. It contains no
   application, persistence, or simulation behavior.
 - `src/platform/persistence` provides IndexedDB adapters only. It does not define simulation
   state, commands, or events.

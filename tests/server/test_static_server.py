@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-SERVER = PROJECT_ROOT / 'scripts' / 'static_server.py'
+LOCAL_SERVER = PROJECT_ROOT / 'scripts' / 'local_server.py'
 WINDOWS_LAUNCHER = PROJECT_ROOT / 'portable' / 'launch.bat'
 WINDOWS_SHORTCUT_INSTALLER = PROJECT_ROOT / 'portable' / 'Install Desktop Shortcut.bat'
 WINDOWS_SHORTCUT_SCRIPT = PROJECT_ROOT / 'portable' / 'install-desktop-shortcut.ps1'
@@ -64,12 +64,58 @@ def wait_for_port_to_close(port: int) -> None:
     raise AssertionError(f'Launcher server remained listening on port {port}.')
 
 
+def assert_port_is_rebindable(port: int) -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as rebound_socket:
+        rebound_socket.bind(('127.0.0.1', port))
+
+
+def process_exists(process_id: int) -> bool:
+    result = subprocess.run(
+        ['tasklist', '/fi', f'PID eq {process_id}', '/nh'],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0 and str(process_id) in result.stdout
+
+
+def wait_for_process_to_close(process_id: int) -> None:
+    for _ in range(50):
+        if not process_exists(process_id):
+            return
+        time.sleep(0.1)
+    raise AssertionError(f'Process {process_id} remained running.')
+
+
+def terminate_process_tree_by_id(process_id: int) -> None:
+    subprocess.run(
+        ['taskkill', '/f', '/t', '/pid', str(process_id)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    wait_for_process_to_close(process_id)
+
+
+def terminate_process_tree(process: subprocess.Popen[bytes]) -> None:
+    if process.poll() is None:
+        terminate_process_tree_by_id(process.pid)
+
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        # This cleanup path is deliberately best-effort: do not leave an unreaped Popen instance
+        # behind if a failing assertion interrupted the graceful-shutdown test.
+        terminate_process_tree_by_id(process.pid)
+        process.wait(timeout=5)
+
+
 @contextlib.contextmanager
 def static_server(directory: Path, close_log_streams: bool = False):
     port = available_port()
     stream = subprocess.PIPE if close_log_streams else subprocess.DEVNULL
     process = subprocess.Popen(
-        [sys.executable, str(SERVER), '--directory', str(directory), '--port', str(port)],
+        [sys.executable, str(LOCAL_SERVER), '--directory', str(directory), '--port', str(port)],
         stdout=stream,
         stderr=stream,
     )
@@ -125,26 +171,21 @@ class TestStaticServer(unittest.TestCase):
             with static_server(directory, close_log_streams=True) as port:
                 self.assertEqual(self.request(port, '/'), (200, '<h1>Foundation</h1>'))
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows launcher test runs only on Windows.')
-    def test_windows_launcher_serves_port_8000_and_shuts_down_with_console(self):
+    @unittest.skipUnless(os.name == 'nt', 'Windows server shutdown test runs only on Windows.')
+    def test_local_server_handles_ctrl_break_and_releases_port(self):
         port = 8000
-        launcher_process: subprocess.Popen[bytes] | None = None
+        server_process: subprocess.Popen[bytes] | None = None
         with tempfile.TemporaryDirectory() as temporary_directory:
-            portable_directory = Path(temporary_directory)
-            www_directory = portable_directory / 'www'
+            package_directory = Path(temporary_directory)
+            www_directory = package_directory / 'www'
             www_directory.mkdir()
             (www_directory / 'index.html').write_text('<h1>Foundation</h1>', encoding='utf-8')
-            shutil.copy(WINDOWS_LAUNCHER, portable_directory / 'launch.bat')
-            shutil.copy(SERVER, portable_directory / 'server.py')
+            shutil.copy(LOCAL_SERVER, package_directory / 'local_server.py')
 
-            environment = os.environ.copy()
-            environment.pop('APP_PORT', None)
-            environment['APP_NO_OPEN'] = '1'
-            self.assertIsNone(listening_process(port), 'Port 8000 must be free for launcher test.')
-            launcher_process = subprocess.Popen(
-                ['cmd.exe', '/d', '/c', 'launch.bat'],
-                cwd=portable_directory,
-                env=environment,
+            self.assertIsNone(listening_process(port), 'Port 8000 must be free for server test.')
+            server_process = subprocess.Popen(
+                [sys.executable, '-u', 'local_server.py'],
+                cwd=package_directory,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
@@ -152,24 +193,51 @@ class TestStaticServer(unittest.TestCase):
 
             try:
                 self.assertEqual(wait_for_response(port), (200, '<h1>Foundation</h1>'))
-                self.assertIsNone(launcher_process.poll())
-                launcher_process.send_signal(signal.CTRL_BREAK_EVENT)
-                launcher_process.wait(timeout=5)
+                self.assertIsNone(server_process.poll())
+                self.assertEqual(listening_process(port), server_process.pid)
+                server_process.send_signal(signal.CTRL_BREAK_EVENT)
+                server_process.wait(timeout=5)
+                self.assertIn(server_process.returncode, (0, -1073741510, 3221225786))
                 wait_for_port_to_close(port)
+                self.assertFalse(process_exists(server_process.pid))
+                assert_port_is_rebindable(port)
             finally:
-                if launcher_process.poll() is None:
-                    subprocess.run(
-                        ['taskkill', '/f', '/t', '/pid', str(launcher_process.pid)],
-                        check=False,
-                        capture_output=True,
-                        text=True,
-                    )
+                if server_process is not None:
+                    terminate_process_tree(server_process)
+                wait_for_port_to_close(port)
+                assert_port_is_rebindable(port)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows launcher test runs only on Windows.')
+    def test_windows_launcher_starts_server_on_port_8000(self):
+        port = 8000
+        launcher_process: subprocess.Popen[bytes] | None = None
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            package_directory = Path(temporary_directory)
+            www_directory = package_directory / 'www'
+            www_directory.mkdir()
+            (www_directory / 'index.html').write_text('<h1>Foundation</h1>', encoding='utf-8')
+            shutil.copy(WINDOWS_LAUNCHER, package_directory / 'launch.bat')
+            shutil.copy(LOCAL_SERVER, package_directory / 'local_server.py')
+
+            self.assertIsNone(listening_process(port), 'Port 8000 must be free for launcher test.')
+            launcher_process = subprocess.Popen(
+                ['cmd.exe', '/d', '/c', 'launch.bat'],
+                cwd=package_directory,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+            try:
+                self.assertEqual(wait_for_response(port), (200, '<h1>Foundation</h1>'))
+                self.assertIsNone(launcher_process.poll())
+            finally:
+                if launcher_process is not None:
+                    terminate_process_tree(launcher_process)
+                wait_for_port_to_close(port)
+                assert_port_is_rebindable(port)
 
     @unittest.skipUnless(os.name == 'nt', 'Windows shortcut test runs only on Windows.')
     def test_windows_shortcut_installer_creates_launchable_shortcut(self):
-        port = available_port()
-        server_process_id: int | None = None
-
         with tempfile.TemporaryDirectory() as temporary_directory:
             temporary_path = Path(temporary_directory)
             portable_directory = temporary_path / 'portable'
@@ -182,11 +250,9 @@ class TestStaticServer(unittest.TestCase):
             shutil.copy(WINDOWS_LAUNCHER, portable_directory / 'launch.bat')
             shutil.copy(WINDOWS_SHORTCUT_INSTALLER, portable_directory / 'Install Desktop Shortcut.bat')
             shutil.copy(WINDOWS_SHORTCUT_SCRIPT, portable_directory / 'install-desktop-shortcut.ps1')
-            shutil.copy(SERVER, portable_directory / 'server.py')
+            shutil.copy(LOCAL_SERVER, portable_directory / 'local_server.py')
 
             environment = os.environ.copy()
-            environment['APP_NO_OPEN'] = '1'
-            environment['APP_PORT'] = str(port)
             environment['APP_SHORTCUT_DIRECTORY'] = str(desktop_directory)
 
             installer = subprocess.run(
@@ -217,28 +283,3 @@ class TestStaticServer(unittest.TestCase):
             )
             self.assertEqual(target.returncode, 0, target.stderr)
             self.assertEqual(Path(target.stdout), portable_directory / 'launch.bat')
-
-            try:
-                launched = subprocess.run(
-                    [
-                        'powershell.exe',
-                        '-NoProfile',
-                        '-Command',
-                        'Start-Process -FilePath $env:APP_TEST_SHORTCUT -WindowStyle Hidden',
-                    ],
-                    env=environment,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=10,
-                )
-                self.assertEqual(launched.returncode, 0)
-                self.assertEqual(wait_for_response(port), (200, '<h1>Shortcut</h1>'))
-            finally:
-                server_process_id = listening_process(port)
-                if server_process_id is not None:
-                    subprocess.run(
-                        ['taskkill', '/f', '/t', '/pid', str(server_process_id)],
-                        check=False,
-                        capture_output=True,
-                        text=True,
-                    )

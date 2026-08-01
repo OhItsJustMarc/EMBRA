@@ -9,7 +9,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-python3 "$APP_DIRECTORY/server.py" --directory "$APP_DIRECTORY/www" --port "$APP_PORT" &
+python3 "$APP_DIRECTORY/local_server.py" --directory "$APP_DIRECTORY/www" --port "$APP_PORT" &
 SERVER_PID=$!
 sleep 1
 
