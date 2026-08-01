@@ -4,7 +4,11 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vite';
 
+const applicationRoot = resolve(__dirname);
+
 export default defineConfig({
+  root: applicationRoot,
+  publicDir: resolve(applicationRoot, 'public'),
   plugins: [
     react(),
     VitePWA({
@@ -32,8 +36,11 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{css,html,ico,js,json,svg,webmanifest}'],
         navigateFallback: '/index.html',
+        skipWaiting: true,
       },
     }),
   ],
@@ -43,6 +50,8 @@ export default defineConfig({
     },
   },
   build: {
+    emptyOutDir: true,
+    outDir: resolve(applicationRoot, 'dist'),
     sourcemap: true,
   },
 });

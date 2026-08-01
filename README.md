@@ -4,8 +4,9 @@ This repository is the browser-only, offline training application for critical-f
 operations. Phase 0 supplies its strict TypeScript/React/Vite foundation, local persistence
 adapters, offline production shell, portable packaging, and verification tooling.
 
-The current page is intentionally only a smoke-test page. Electrical and Mechanical Studio UI,
-simulation state, equipment behavior, diagrams, controls, and scenarios are future phases.
+Phase 1 provides a read-only Electrical and Mechanical Studio shell with fixed diagrams, mocked
+equipment details, local UI preferences, and offline support. Simulation state, equipment behavior,
+command execution, and scenarios remain future phases.
 
 ## Prerequisites
 
@@ -23,9 +24,22 @@ npm run lint
 npm run format:check
 npm run test
 npm run build
+npm run preview
 npm run test:e2e
 npm run package
 ```
+
+## Phase 1 manual production preview
+
+Build the production application and serve the generated `dist` directory locally:
+
+```powershell
+npm run build
+npm run preview
+```
+
+Vite reports the local preview address (normally `http://localhost:4173`). Stop the preview with
+`Ctrl+C` after completing the manual check.
 
 `npm run test:e2e` builds the production application, starts the local static server, and proves
 that the page reloads while the browser context is offline.

@@ -8,13 +8,14 @@
     "node": ">=20.19.0"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --config vite.config.ts --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run && python -m unittest discover -s tests/server -p test_*.py",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build --config vite.config.ts",
+    "preview": "vite preview --config vite.config.ts --host 127.0.0.1",
     "test:e2e": "npm run build && playwright test",
     "package": "npm run build && node scripts/package.mjs"
   },

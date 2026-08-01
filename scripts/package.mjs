@@ -1,5 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import { access, cp, mkdir, rm, stat } from 'node:fs/promises';
+import { access, cp, mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,6 +53,39 @@ async function verifyStagingDirectory() {
   await Promise.all(
     expectedFiles.map(async (file) => {
       await access(resolve(portableDirectory, file));
+    }),
+  );
+
+  const buildIndex = await readFile(resolve(distributionDirectory, 'index.html'));
+  const stagedIndex = await readFile(resolve(portableDirectory, 'www/index.html'));
+  if (!buildIndex.equals(stagedIndex)) {
+    throw new Error('Portable package index.html does not match the current production build.');
+  }
+
+  const entryAssetPaths = [
+    ...new Set(
+      [...buildIndex.toString('utf8').matchAll(/(?:src|href)="\/(assets\/[^"?#]+)"/g)].map(
+        (match) => match[1],
+      ),
+    ),
+  ];
+  if (entryAssetPaths.length === 0) {
+    throw new Error('Production index.html does not reference an application entry asset.');
+  }
+
+  await Promise.all(
+    entryAssetPaths.map(async (assetPath) => {
+      if (assetPath === undefined) {
+        throw new Error('Production index.html contains an invalid entry asset path.');
+      }
+
+      const [buildAsset, stagedAsset] = await Promise.all([
+        readFile(resolve(distributionDirectory, assetPath)),
+        readFile(resolve(portableDirectory, 'www', assetPath)),
+      ]);
+      if (!buildAsset.equals(stagedAsset)) {
+        throw new Error(`Portable package asset ${assetPath} does not match the production build.`);
+      }
     }),
   );
 }

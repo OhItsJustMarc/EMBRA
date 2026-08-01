@@ -14,7 +14,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'python scripts/local_server.py --directory dist --port 43173',
+    command: 'npm run preview -- --port 43173 --strictPort',
     port: 43173,
     reuseExistingServer: false,
     timeout: 30_000,
