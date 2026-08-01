@@ -7,11 +7,15 @@ import archiver from 'archiver';
 import yauzl from 'yauzl';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const packageMetadata = JSON.parse(await readFile(resolve(projectRoot, 'package.json'), 'utf8'));
+if (typeof packageMetadata.portableArtifactName !== 'string') {
+  throw new Error('package.json must define a portableArtifactName string.');
+}
 const distributionDirectory = resolve(projectRoot, 'dist');
 const portableRoot = resolve(projectRoot, 'dist-portable');
 const portableDirectory = resolve(portableRoot, 'critical-facilities-lab');
 const releaseDirectory = resolve(projectRoot, 'release');
-const archivePath = resolve(releaseDirectory, 'critical-facilities-lab-phase0.zip');
+const archivePath = resolve(releaseDirectory, packageMetadata.portableArtifactName);
 
 const packageEntries = [
   ['dist', 'www'],
@@ -88,6 +92,18 @@ async function verifyStagingDirectory() {
       }
     }),
   );
+
+  const applicationAssets = await Promise.all(
+    entryAssetPaths
+      .filter((assetPath) => assetPath.endsWith('.js'))
+      .map((assetPath) => readFile(resolve(portableDirectory, 'www', assetPath))),
+  );
+  const hmiMarker = 'Read-only mocked facility model';
+  if (!Buffer.concat(applicationAssets).toString('utf8').includes(hmiMarker)) {
+    throw new Error(
+      'Portable package application assets do not contain the accepted Phase 1 SCADA HMI marker.',
+    );
+  }
 }
 
 async function createArchive() {

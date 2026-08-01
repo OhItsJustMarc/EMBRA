@@ -1,7 +1,8 @@
 {
   "name": "critical-facilities-lab",
-  "version": "0.1.0-phase0",
+  "version": "0.1.0",
   "private": true,
+  "portableArtifactName": "critical-facilities-lab-mvp-0.1.zip",
   "description": "Offline browser foundation for the Critical Facilities Lab training application.",
   "type": "module",
   "engines": {

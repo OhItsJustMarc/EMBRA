@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.0-phase2 — 2026-08-01
+
+### Added
+
+- Deterministic headless simulation kernel with an explicit simulation clock, typed command/result contracts, immutable domain events, runtime reducers, scheduler, simulation-time timers, controller transitions, alarm and failure foundations, stabilization, snapshots, reset, replay, and state checksums.
+- Restricted typed rule expressions for generic permissives, interlocks, alarm conditions, controller guards, and stabilization rules; dynamic code execution is not used.
+- Generic-only source, switch, load, controller, and alarm fixtures plus Node-only kernel regression coverage.
+
+### Verified
+
+- Kernel tests prove deterministic time, scheduling, command validation, state separation, timer behavior, rules, controller transitions, alarms, failures, snapshots, replay, checksum matching, stable convergence, and oscillation reporting.
+- Final gate passed: 20 Vitest tests, 5 Python static-server tests, 18 Playwright tests, production build, and portable packaging.
+
+### Changed
+
+- Portable release output now derives its phase-neutral MVP 0.1 filename from package metadata.
+
 ## 0.1.0-phase1 — 2026-08-01
 
 ### Added

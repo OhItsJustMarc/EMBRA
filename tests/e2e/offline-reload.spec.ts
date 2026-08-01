@@ -447,15 +447,18 @@ test('clears stale service-worker caches and reloads the current production shel
     await Promise.all(registrations.map((registration) => registration.unregister()));
     await Promise.all((await caches.keys()).map((cacheName) => caches.delete(cacheName)));
   });
+  await page.waitForFunction(
+    async () => (await navigator.serviceWorker.getRegistrations()).length === 0,
+  );
 
-  await page.reload();
+  await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.getByTestId('theme-selector')).toBeVisible();
   await expect(page.getByText('Equipment faceplate', { exact: true })).toBeVisible();
   await page.waitForFunction(
-    async () => (await navigator.serviceWorker.getRegistration()) !== undefined,
+    async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated',
   );
   await page.reload();
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 
   await context.setOffline(true);
   await page.reload();
