@@ -1,6 +1,9 @@
 import type { JsonValue, RuntimeState } from '@/simulation/types';
 
 function canonicalize(value: unknown): string {
+  if (value === undefined) {
+    return 'null';
+  }
   if (value === null || typeof value === 'boolean' || typeof value === 'number') {
     return JSON.stringify(value);
   }
@@ -24,8 +27,8 @@ function canonicalize(value: unknown): string {
 }
 
 /** A compact, deterministic FNV-1a checksum suitable for replay identity checks. */
-export function checksumRuntimeState(state: RuntimeState): string {
-  const serialized = canonicalize(state);
+export function checksumValue(value: JsonValue): string {
+  const serialized = canonicalize(value);
   let checksum = 0x811c9dc5;
 
   for (let index = 0; index < serialized.length; index += 1) {
@@ -35,4 +38,9 @@ export function checksumRuntimeState(state: RuntimeState): string {
   }
 
   return checksum.toString(16).padStart(8, '0');
+}
+
+/** Backwards-compatible Phase 2 runtime checksum entry point. */
+export function checksumRuntimeState(state: RuntimeState): string {
+  return checksumValue(state as unknown as JsonValue);
 }

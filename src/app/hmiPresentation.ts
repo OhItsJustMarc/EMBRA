@@ -45,7 +45,25 @@ export function getEquipmentNameLines(equipment: MockEquipment): readonly [strin
 }
 
 export function getEquipmentMeasurement(equipment: MockEquipment): string {
-  return equipment.readings[0]?.value ?? 'Mocked';
+  const normalizedStatus = equipment.status.trim().toLocaleLowerCase();
+  return (
+    equipment.readings.find(
+      (reading) => reading.value.trim().toLocaleLowerCase() !== normalizedStatus,
+    )?.value ??
+    equipment.readings[0]?.value ??
+    'Mocked'
+  );
+}
+
+export function getEquipmentStateLines(equipment: MockEquipment): readonly [string, string?] {
+  const words = equipment.status.toLocaleUpperCase().split(/\s+/).filter(Boolean);
+
+  if (words.length < 2) {
+    return [words[0] ?? 'UNKNOWN'];
+  }
+
+  const breakIndex = words.length === 2 ? 1 : Math.ceil(words.length / 2);
+  return [words.slice(0, breakIndex).join(' '), words.slice(breakIndex).join(' ')];
 }
 
 export function getEquipmentToneLabel(equipment: MockEquipment): string {

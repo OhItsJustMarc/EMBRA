@@ -1,82 +1,85 @@
-export type ThemeId =
-  | 'matrix-dark'
-  | 'equinix-dark'
-  | 'cobalt-dark'
-  | 'reactor-dark'
-  | 'graphite-dark'
-  | 'matrix-light'
-  | 'equinix-light'
-  | 'blueprint-light'
-  | 'cleanroom-light'
-  | 'paper-light';
-
-export type ThemePreference = ThemeId | 'system';
-export type ThemeMode = 'dark' | 'light';
-
-export interface ThemeDefinition {
-  readonly id: ThemeId;
-  readonly label: string;
-  readonly mode: ThemeMode;
-}
-
-export interface ThemeGroup {
-  readonly label: string;
-  readonly mode: ThemeMode;
-  readonly themes: readonly ThemeDefinition[];
-}
-
-export const themeGroups: readonly ThemeGroup[] = [
-  {
-    label: 'Dark',
-    mode: 'dark',
-    themes: [
-      { id: 'matrix-dark', label: 'Matrix Green', mode: 'dark' },
-      { id: 'equinix-dark', label: 'Equinix Inspired', mode: 'dark' },
-      { id: 'cobalt-dark', label: 'Cobalt Control', mode: 'dark' },
-      { id: 'reactor-dark', label: 'Reactor Teal', mode: 'dark' },
-      { id: 'graphite-dark', label: 'Graphite Mono', mode: 'dark' },
-    ],
-  },
-  {
-    label: 'Light',
-    mode: 'light',
-    themes: [
-      { id: 'matrix-light', label: 'Matrix Green', mode: 'light' },
-      { id: 'equinix-light', label: 'Equinix Inspired', mode: 'light' },
-      { id: 'blueprint-light', label: 'Blueprint', mode: 'light' },
-      { id: 'cleanroom-light', label: 'Cleanroom', mode: 'light' },
-      { id: 'paper-light', label: 'Technical Paper', mode: 'light' },
-    ],
-  },
+export const colorwayIds = [
+  'verdant-alloy',
+  'command-gold',
+  'emerald-signal',
+  'polar-crystal',
+  'tungsten-gold',
+  'azure-lab',
+  'arc-violet',
+  'crimson-steel',
+  'neon-pulse',
+  'indigo-command',
 ] as const;
 
-export const themeDefinitions = themeGroups.flatMap((group) => group.themes);
+export type ColorwayId = (typeof colorwayIds)[number];
+export type AppearancePreference = 'light' | 'dark' | 'system';
+export type ResolvedAppearance = Exclude<AppearancePreference, 'system'>;
 
-const themesById = new Map(themeDefinitions.map((theme) => [theme.id, theme]));
-
-export const defaultThemePreference: ThemePreference = 'system';
-
-export function isThemePreference(value: string | undefined): value is ThemePreference {
-  return value === 'system' || (value !== undefined && themesById.has(value as ThemeId));
+export interface ColorwayDefinition {
+  readonly id: ColorwayId;
+  readonly label: string;
 }
 
-export function getThemeDefinition(themeId: ThemeId): ThemeDefinition {
-  const theme = themesById.get(themeId);
+export interface ResolvedTheme {
+  readonly colorway: ColorwayDefinition;
+  readonly appearance: ResolvedAppearance;
+}
 
-  if (theme === undefined) {
-    throw new Error(`Theme ${themeId} is not defined.`);
+export const colorwayDefinitions: readonly ColorwayDefinition[] = [
+  { id: 'verdant-alloy', label: 'Verdant Alloy' },
+  { id: 'command-gold', label: 'Command Gold' },
+  { id: 'emerald-signal', label: 'Emerald Signal' },
+  { id: 'polar-crystal', label: 'Polar Crystal' },
+  { id: 'tungsten-gold', label: 'Tungsten Gold' },
+  { id: 'azure-lab', label: 'Azure Lab' },
+  { id: 'arc-violet', label: 'Arc Violet' },
+  { id: 'crimson-steel', label: 'Crimson Steel' },
+  { id: 'neon-pulse', label: 'Neon Pulse' },
+  { id: 'indigo-command', label: 'Indigo Command' },
+] as const;
+
+const colorwaysById = new Map(colorwayDefinitions.map((colorway) => [colorway.id, colorway]));
+
+export const defaultColorway: ColorwayId = 'command-gold';
+export const defaultAppearancePreference: AppearancePreference = 'dark';
+
+export function isColorwayId(value: string | undefined): value is ColorwayId {
+  return value !== undefined && colorwaysById.has(value as ColorwayId);
+}
+
+export function isAppearancePreference(value: string | undefined): value is AppearancePreference {
+  return value === 'light' || value === 'dark' || value === 'system';
+}
+
+export function getColorwayDefinition(colorwayId: ColorwayId): ColorwayDefinition {
+  const colorway = colorwaysById.get(colorwayId);
+
+  if (colorway === undefined) {
+    throw new Error(`Colorway ${colorwayId} is not defined.`);
   }
 
-  return theme;
+  return colorway;
 }
 
 export function resolveTheme(
-  preference: ThemePreference,
+  colorwayId: ColorwayId,
+  appearancePreference: AppearancePreference,
   systemPrefersLight: boolean,
-): ThemeDefinition {
-  if (preference === 'system') {
-    return getThemeDefinition(systemPrefersLight ? 'matrix-light' : 'matrix-dark');
-  }
+): ResolvedTheme {
+  return {
+    colorway: getColorwayDefinition(colorwayId),
+    appearance:
+      appearancePreference === 'system'
+        ? systemPrefersLight
+          ? 'light'
+          : 'dark'
+        : appearancePreference,
+  };
+}
 
-  return getThemeDefinition(preference);
+export function formatAppearanceStatus(
+  appearancePreference: AppearancePreference,
+  resolvedAppearance: ResolvedAppearance,
+): string {
+  return appearancePreference === 'system' ? `System ${resolvedAppearance}` : resolvedAppearance;
 }

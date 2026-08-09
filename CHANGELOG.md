@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.0-phase3 — 2026-08-09
+
+### Added
+
+- Electrical Studio Logic built on the shared deterministic simulation kernel: fixed topology definitions, breaker and source behavior, conductive-path solving, source capacity/loading and overload calculations, generator and UPS state machines, transfer control, alarms, failures, and immutable timeline events.
+- Electrical regression coverage for breaker interlocks and failure modes, generator start/lockout/cooldown behavior, UPS battery/bypass/overload states, deterministic solver output, nominal and failed-transfer replay, snapshots, checksums, and oscillation reporting.
+- Shared-kernel HMI adapters and browser coverage for electrical commands, clock controls, reset, real alarms/events, transfer operation, responsive layouts, local preferences, and offline reload.
+
+### Changed
+
+- Preserved the Phase 1 SCADA/HMI while connecting Electrical Studio presentation to real shared-kernel state; Mechanical Studio remains mocked and read-only.
+- Refined the responsive header into clear brand, operational-status, display-preference, and command regions, while retaining the accepted theme system and touch/keyboard accessibility.
+
+### Verified
+
+- Accepted direct Windows gate: 44 Vitest tests, 2 asset tests, 5 packaged-server tests, 5 Python static-server tests, and 40 Playwright tests; typecheck, lint, formatting, production build, offline reload, and portable packaging passed.
+- The regenerated portable archive is `release/critical-facilities-lab-mvp-0.1.zip`.
+
 ## 0.1.0-phase2 — 2026-08-01
 
 ### Added

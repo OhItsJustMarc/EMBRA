@@ -1,16 +1,22 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
+import type { InteractionMode, MotionMode } from '@/app/displayPreferences';
 import {
   getEquipmentMeasurement,
   getEquipmentNameLines,
+  getEquipmentStateLines,
   getEquipmentTag,
 } from '@/app/hmiPresentation';
-import type { MockEquipment, MockStudio } from '@/app/mockStudio';
+import type { DiagramConnection, MockEquipment, MockStudio } from '@/app/mockStudio';
 
 interface StudioDiagramProps {
   readonly studio: MockStudio;
   readonly selectedEquipmentId: string;
   readonly onSelectEquipment: (equipmentId: string) => void;
+  readonly simulationStatus: 'running' | 'paused';
+  readonly motionMode: MotionMode;
+  readonly interactionMode: InteractionMode;
+  readonly inspectorCollapsed: boolean;
 }
 
 interface NodePlacement {
@@ -24,7 +30,7 @@ const diagramWidth = 1280;
 const diagramHeight = 680;
 const nodeWidth = 168;
 const nodeHeight = 154;
-const labelHeight = 76;
+const labelHeight = 96;
 const minZoom = 0.86;
 const maxZoom = 1.5;
 const zoomIncrement = 0.16;
@@ -248,6 +254,8 @@ function StandardNode({
   const height = placement.height ?? nodeHeight;
   const center = getNodeCenter(placement);
   const [firstLine, secondLine] = getEquipmentNameLines(equipment);
+  const [primaryState, secondaryState] = getEquipmentStateLines(equipment);
+  const secondaryValue = getEquipmentMeasurement(equipment);
   const label = `Select ${equipment.name}. ${getEquipmentTag(equipment)}. ${equipment.status}. ${getEquipmentMeasurement(equipment)}.`;
 
   return (
@@ -258,6 +266,7 @@ function StandardNode({
       aria-label={label}
       aria-pressed={selected}
       data-equipment-node
+      data-primary-target
       data-testid={`equipment-symbol-${equipment.id}`}
       onClick={() => onSelectEquipment(equipment.id)}
       onKeyDown={(event) => handleNodeKeyDown(event, equipment.id, onSelectEquipment)}
@@ -295,49 +304,245 @@ function StandardNode({
           </tspan>
         )}
       </text>
-      <text className="schematic-node__state" x={placement.x + 10} y={placement.y + 63}>
-        {equipment.status.toUpperCase()}
+      <text
+        className="schematic-node__state"
+        data-equipment-card-primary-state
+        x={placement.x + 10}
+        y={placement.y + 64}
+      >
+        <tspan x={placement.x + 10}>{primaryState}</tspan>
+        {secondaryState === undefined ? undefined : (
+          <tspan x={placement.x + 10} dy="12">
+            {secondaryState}
+          </tspan>
+        )}
       </text>
       <text
         className="schematic-node__measurement"
+        data-equipment-card-secondary-state
         x={placement.x + width - 10}
-        y={placement.y + 63}
+        y={placement.y + 89}
         textAnchor="end"
       >
-        {getEquipmentMeasurement(equipment)}
+        {secondaryValue}
       </text>
     </g>
   );
 }
 
-function ElectricalConductors(): React.JSX.Element {
+interface ConnectionPathProps {
+  readonly connection: DiagramConnection | undefined;
+  readonly d: string;
+  readonly markerId: string;
+  readonly simulationStatus: 'running' | 'paused';
+  readonly motionMode: MotionMode;
+  readonly isBusbar?: boolean;
+}
+
+function getConnectionMotionState(
+  connection: DiagramConnection | undefined,
+  simulationStatus: 'running' | 'paused',
+  motionMode: MotionMode,
+): 'active' | 'static' | 'inactive' | 'bad-data' {
+  if (connection?.display.state === 'bad-data') return 'bad-data';
+  const isActive =
+    connection?.display.state === 'energized' || connection?.display.state === 'flowing';
+  if (!isActive) return 'inactive';
+  return simulationStatus === 'running' && motionMode !== 'off' ? 'active' : 'static';
+}
+
+/** A base connection and its optional motion overlay intentionally share one SVG path string. */
+function ConnectionPath({
+  connection,
+  d,
+  markerId,
+  simulationStatus,
+  motionMode,
+  isBusbar = false,
+}: ConnectionPathProps): React.JSX.Element {
+  const medium = connection?.display.medium ?? 'electrical';
+  const state = getConnectionMotionState(connection, simulationStatus, motionMode);
+  const active = state === 'active' || state === 'static';
+  const direction = connection?.display.direction ?? 'forward';
+
+  return (
+    <g
+      className={`connection connection--${medium}${isBusbar ? ' connection--busbar' : ''}`}
+      data-connection-id={connection?.id}
+      data-medium={medium}
+      data-motion-state={state}
+      data-direction={direction}
+      data-motion-mode={motionMode}
+    >
+      <path
+        className="connection__base"
+        d={d}
+        markerEnd={active ? `url(#${markerId})` : undefined}
+      />
+      {active ? <path className="connection__motion" d={d} pointerEvents="none" /> : null}
+    </g>
+  );
+}
+
+function connectionById(studio: MockStudio): ReadonlyMap<string, DiagramConnection> {
+  return new Map(studio.connections.map((connection) => [connection.id, connection]));
+}
+
+function ElectricalConductors({
+  studio,
+  markerId,
+  simulationStatus,
+  motionMode,
+}: {
+  readonly studio: MockStudio;
+  readonly markerId: string;
+  readonly simulationStatus: 'running' | 'paused';
+  readonly motionMode: MotionMode;
+}): React.JSX.Element {
+  const connections = connectionById(studio);
+  const busActive = [...connections.values()].some(
+    (connection) =>
+      connection.display.medium === 'electrical' && connection.display.state === 'energized',
+  );
+
   return (
     <g className="electrical-conductors" aria-hidden="true">
-      <path d="M 162 346 H 282" />
-      <path d="M 366 346 H 482" />
-      <path d="M 566 346 H 704" />
-      <path d="M 704 346 H 882" />
-      <path d="M 966 346 H 1102" />
-      <path d="M 704 224 H 1144 V 178" />
-      <path d="M 222 556 H 392" />
-      <path d="M 476 556 H 704 V 556" />
-      <line className="electrical-conductors__bus" x1="704" y1="205" x2="704" y2="580" />
+      <ConnectionPath
+        connection={connections.get('utility-main')}
+        d="M 162 346 H 282"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('main-transformer')}
+        d="M 366 346 H 482"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('transformer-bus')}
+        d="M 566 346 H 704"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('bus-ups')}
+        d="M 704 346 H 882"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('ups-critical-load')}
+        d="M 966 346 H 1102"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('bus-mechanical-distribution')}
+        d="M 704 224 H 1144 V 178"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('generator-generator-breaker')}
+        d="M 222 556 H 392"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('generator-breaker-bus')}
+        d="M 476 556 H 704"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={
+          busActive
+            ? {
+                id: 'critical-bus',
+                from: 'CRITICAL-BUS-A',
+                to: 'CRITICAL-BUS-A',
+                display: { medium: 'electrical', state: 'energized', direction: 'forward' },
+              }
+            : undefined
+        }
+        d="M 704 205 V 580"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+        isBusbar
+      />
       <circle className="junction" cx="704" cy="346" r="6" />
       <circle className="junction" cx="704" cy="556" r="6" />
     </g>
   );
 }
 
-function MechanicalPipes({ markerId }: { readonly markerId: string }): React.JSX.Element {
+function MechanicalPipes({
+  studio,
+  markerId,
+  simulationStatus,
+  motionMode,
+}: {
+  readonly studio: MockStudio;
+  readonly markerId: string;
+  readonly simulationStatus: 'running' | 'paused';
+  readonly motionMode: MotionMode;
+}): React.JSX.Element {
+  const connections = connectionById(studio);
   return (
     <g className="mechanical-pipes" aria-hidden="true">
       <path className="control-signal" d="M 156 351 H 190 V 401 H 272" />
-      <path d="M 356 401 H 522" markerEnd={`url(#${markerId})`} />
-      <path d="M 606 401 H 762 V 301" markerEnd={`url(#${markerId})`} />
-      <path d="M 846 301 H 992" markerEnd={`url(#${markerId})`} />
-      <path d="M 1076 301 H 1188 V 419 H 1144" markerEnd={`url(#${markerId})`} />
-      <path d="M 1144 503 H 980 V 616 H 846" markerEnd={`url(#${markerId})`} />
-      <path d="M 762 616 H 314 V 433" markerEnd={`url(#${markerId})`} />
+      <ConnectionPath
+        connection={connections.get('pump-chiller')}
+        d="M 356 401 H 522"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('chiller-supply')}
+        d="M 606 401 H 762 V 301"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('supply-valve')}
+        d="M 846 301 H 992"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('valve-crah')}
+        d="M 1076 301 H 1188 V 419 H 1144"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('crah-return')}
+        d="M 1144 503 H 980 V 616 H 846"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
+      <ConnectionPath
+        connection={connections.get('return-pump')}
+        d="M 762 616 H 314 V 433"
+        markerId={markerId}
+        simulationStatus={simulationStatus}
+        motionMode={motionMode}
+      />
       <text className="pipe-label" x="755" y="164">
         CHILLED-WATER SUPPLY
       </text>
@@ -355,14 +560,33 @@ export function StudioDiagram({
   studio,
   selectedEquipmentId,
   onSelectEquipment,
+  simulationStatus,
+  motionMode,
+  interactionMode,
+  inspectorCollapsed,
 }: StudioDiagramProps): React.JSX.Element {
   const [zoom, setZoom] = useState(1);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const previousInspectorCollapsed = useRef(inspectorCollapsed);
   const viewWidth = diagramWidth / zoom;
   const viewHeight = diagramHeight / zoom;
   const viewX = (diagramWidth - viewWidth) / 2;
   const viewY = (diagramHeight - viewHeight) / 2;
   const markerId = `${studio.id}-flow-arrow`;
+
+  useEffect(() => {
+    if (previousInspectorCollapsed.current === inspectorCollapsed) {
+      return;
+    }
+    previousInspectorCollapsed.current = inspectorCollapsed;
+
+    const frame = window.requestAnimationFrame(() => {
+      setZoom(minZoom);
+      viewportRef.current?.scrollTo({ left: 0, top: 0, behavior: 'auto' });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [inspectorCollapsed]);
 
   const resetPan = (): void => {
     viewportRef.current?.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
@@ -380,10 +604,10 @@ export function StudioDiagram({
 
   return (
     <section className="diagram-panel" aria-labelledby="diagram-heading">
-      <div className="diagram-panel__toolbar">
+      <div className="diagram-panel__toolbar" data-interaction-mode={interactionMode}>
         <div className="diagram-panel__title-group">
           <p className="technical-label">
-            {studio.id === 'electrical' ? 'ONE-LINE' : 'P&ID'} · READ ONLY
+            {studio.id === 'electrical' ? 'ONE-LINE · LIVE KERNEL' : 'P&ID · READ ONLY'}
           </p>
           <h2 id="diagram-heading">{studio.name} schematic</h2>
         </div>
@@ -422,7 +646,10 @@ export function StudioDiagram({
             </li>
           ))}
         </ul>
-        <p>Use touch, trackpad, or scrollbars to pan. Select equipment for details.</p>
+        <p>
+          Moving markers show an energized path or confirmed flow; static emphasis remains when
+          paused or Motion is Off.
+        </p>
       </div>
 
       <div
@@ -430,6 +657,7 @@ export function StudioDiagram({
         className="diagram-viewport"
         tabIndex={0}
         aria-label={`${studio.name} schematic pan viewport`}
+        data-interaction-mode={interactionMode}
       >
         <svg
           className="studio-diagram"
@@ -438,6 +666,8 @@ export function StudioDiagram({
           aria-label={`${studio.name} fixed engineering schematic`}
           data-testid={`${studio.id}-diagram`}
           data-zoom={zoom.toFixed(2)}
+          data-motion-mode={motionMode}
+          data-simulation-status={simulationStatus}
         >
           <defs>
             <marker
@@ -449,7 +679,7 @@ export function StudioDiagram({
               orient="auto"
               markerUnits="userSpaceOnUse"
             >
-              <path d="M 0 0 L 12 6 L 0 12 z" />
+              <path className="connection__direction-marker" d="M 0 0 L 12 6 L 0 12 z" />
             </marker>
           </defs>
           <rect
@@ -460,9 +690,19 @@ export function StudioDiagram({
             height={diagramHeight}
           />
           {studio.id === 'electrical' ? (
-            <ElectricalConductors />
+            <ElectricalConductors
+              studio={studio}
+              markerId={markerId}
+              simulationStatus={simulationStatus}
+              motionMode={motionMode}
+            />
           ) : (
-            <MechanicalPipes markerId={markerId} />
+            <MechanicalPipes
+              studio={studio}
+              markerId={markerId}
+              simulationStatus={simulationStatus}
+              motionMode={motionMode}
+            />
           )}
           {studio.equipment.map((equipment) => (
             <StandardNode

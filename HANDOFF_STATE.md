@@ -1,5 +1,63 @@
 # Handoff State
 
+## Phase 3 — Accepted and closed
+
+### Completed deliverables
+
+- Implemented the fixed MVP electrical topology in a headless electrical domain layered on the accepted `src/simulation` shared kernel. React submits typed commands and renders immutable shared-kernel snapshots; it does not mutate electrical runtime state.
+- Added the Utility A, transformer, bus/load, Main Breaker A, Generator Breaker A, Generator A, and UPS A models; conductive-path solving; source-capacity/loading calculations; overload handling; and electrical presentation adapters.
+- Completed breaker command, motion-delay, control-power, trip, trip-latch, reset, lockout, indication-failure, failed-motion, and prohibited-paralleling behavior with rejection evidence.
+- Added Generator A and UPS A state machines, simulation-time timers, electrical dependencies, alarms, failures, snapshot/reset/replay/checksum coverage, transfer automation, and deterministic stabilization/oscillation reporting.
+- Completed the full utility-failure transfer through the shared kernel, including main-open validation, correlation propagation, timeline events, real alarm rendering, and HMI controls for the authoritative simulation clock.
+- Preserved the accepted Phase 1 SCADA/HMI design, themes, local display preferences, responsive header/layouts, six-row scrollable event timeline, offline operation, and mocked read-only Mechanical Studio.
+
+### Architecture boundary
+
+- `src/simulation` owns deterministic orchestration: clock, scheduler, command dispatch/results, immutable event application, timers, rules, failures, alarm foundations, snapshots, reset, replay, checksums, stabilization, and oscillation detection.
+- `src/electrical` owns electrical definitions, reducers/domain handlers, solver passes, controller logic, domain events, and presentation adapters.
+- `src/app` components render shared-kernel state and submit commands only. The Mechanical Studio remains a Phase 1 mock until Phase 4.
+
+### Files created and materially modified
+
+- Created the electrical domain under `src/electrical`, electrical unit tests under `tests/unit/electrical`, Phase 3 architecture documentation, display-preference components/state, brand assets/components, and related asset/theme tests.
+- Updated the shared simulation contracts and kernel, application shell, diagrams, faceplate, theme/presentation modules, responsive styles, Vite/package configuration, packaging checks, browser regression coverage, and Phase 3 documentation.
+
+### Commands actually run and accepted results
+
+The following direct Windows verification was accepted for Phase 3:
+
+- `npm.cmd ci` — PASS.
+- `npm.cmd run typecheck` — PASS.
+- `npm.cmd run lint` — PASS.
+- `npm.cmd run format:check` — PASS.
+- `npm.cmd run test` — PASS: 44 Vitest tests, 2 asset tests, and 5 packaged-server tests.
+- `python -m unittest discover -s tests/server -v` — PASS: 5 tests.
+- `npm.cmd run build` — PASS.
+- `npm.cmd run test:e2e` — PASS: 40 Playwright tests.
+- `npm.cmd run package` — PASS.
+
+Accepted manual and browser verification also confirmed the six-row scrollable event timeline, full utility-failure transfer through the shared kernel, offline production reload, and responsive header geometry.
+
+### Determinism and replay evidence
+
+- Independent nominal electrical runs produce identical event order, sequence numbers, relevant payloads, final state, and checksum.
+- Snapshot restore and replay reproduce the electrical runtime; transfer-failure replay preserves controller, event, alarm, and checksum outcomes.
+- Electrical stabilization uses the shared bounded mechanism, with an intentionally oscillating fixture reported rather than permitted to run indefinitely.
+
+### Portable package
+
+- `release/critical-facilities-lab-mvp-0.1.zip`
+- Full path: `C:\Users\helgh\Documents\AI - Training Simulator\CODEX - Project EMMA\critical-facilities-lab-codex-mvp01\critical-facilities-lab\release\critical-facilities-lab-mvp-0.1.zip`
+
+### Known limitations
+
+- The Mechanical Studio is still mocked and read-only; no mechanical state machines, hydraulic solver, recovery controller, or mechanical failures exist yet.
+- The MVP remains a fixed-topology training simulator with no thermal/rack model, procedures, assessment, cloud/backend service, multiplayer capability, or topology editor.
+
+### Next approved phase
+
+Phase 4 — Mechanical Studio Logic.
+
 ## Phase 2 — Accepted and closed
 
 ### Completed deliverables

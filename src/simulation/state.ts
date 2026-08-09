@@ -8,6 +8,7 @@ import type {
   FailureRuntimeState,
   RuntimeState,
   SimulationDefinitions,
+  JsonValue,
 } from '@/simulation/types';
 
 function assertUniqueIds(
@@ -52,7 +53,7 @@ function createControllerState(definition: ControllerDefinition): ControllerRunt
 }
 
 function createAlarmState(): AlarmRuntimeState {
-  return { active: false };
+  return { active: false, acknowledged: false };
 }
 
 function createFailureState(): FailureRuntimeState {
@@ -86,7 +87,10 @@ export function validateDefinitions(definitions: SimulationDefinitions): void {
   }
 }
 
-export function createInitialRuntimeState(definitions: SimulationDefinitions): RuntimeState {
+export function createInitialRuntimeState(
+  definitions: SimulationDefinitions,
+  domainInitialState: JsonValue = null,
+): RuntimeState {
   validateDefinitions(definitions);
 
   return cloneAndFreeze({
@@ -109,6 +113,7 @@ export function createInitialRuntimeState(definitions: SimulationDefinitions): R
       status: 'idle',
       iterations: 0,
     },
+    domain: domainInitialState,
     events: [],
     commandLog: [],
     nextEventSequence: 1,

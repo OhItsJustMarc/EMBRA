@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import {
-  defaultThemePreference,
-  isThemePreference,
+  defaultAppearancePreference,
+  defaultColorway,
+  isAppearancePreference,
+  isColorwayId,
   resolveTheme,
-  type ThemePreference,
+  type AppearancePreference,
+  type ColorwayId,
 } from '@/app/theme';
+import { migrateRetiredThemePreference } from '@/app/themeMigration';
 import { PreferencesAdapter } from '@/platform/persistence/preferencesAdapter';
 
-const themePreferenceKey = 'phase-1.theme-preference';
+const appearancePreferenceKey = 'phase-3.appearance-preference';
+const colorwayPreferenceKey = 'phase-3.colorway-preference';
+const retiredThemePreferenceKey = 'phase-1.theme-preference';
 
 function getSystemPrefersLight(): boolean {
   return (
@@ -16,26 +22,34 @@ function getSystemPrefersLight(): boolean {
   );
 }
 
-function applyTheme(preference: ThemePreference, systemPrefersLight: boolean): void {
+function applyTheme(
+  colorway: ColorwayId,
+  appearancePreference: AppearancePreference,
+  systemPrefersLight: boolean,
+): void {
   if (typeof document === 'undefined') {
     return;
   }
 
-  const theme = resolveTheme(preference, systemPrefersLight);
+  const theme = resolveTheme(colorway, appearancePreference, systemPrefersLight);
   const root = document.documentElement;
-  root.dataset.theme = theme.id;
-  root.dataset.themeMode = theme.mode;
-  root.dataset.themePreference = preference;
+  root.dataset.themeFamily = theme.colorway.id;
+  root.dataset.appearancePreference = appearancePreference;
+  root.dataset.resolvedAppearance = theme.appearance;
 }
 
 export interface ThemePreferenceState {
-  readonly themePreference: ThemePreference;
-  readonly setThemePreference: (preference: ThemePreference) => void;
+  readonly colorway: ColorwayId;
+  readonly setColorway: (colorway: ColorwayId) => void;
+  readonly appearancePreference: AppearancePreference;
+  readonly setAppearancePreference: (appearance: AppearancePreference) => void;
 }
 
 export function useThemePreference(): ThemePreferenceState {
-  const [themePreference, setStoredThemePreference] =
-    useState<ThemePreference>(defaultThemePreference);
+  const [colorway, setStoredColorway] = useState<ColorwayId>(defaultColorway);
+  const [appearancePreference, setStoredAppearancePreference] = useState<AppearancePreference>(
+    defaultAppearancePreference,
+  );
   const [systemPrefersLight, setSystemPrefersLight] = useState(getSystemPrefersLight);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
@@ -53,12 +67,35 @@ export function useThemePreference(): ThemePreferenceState {
     let mounted = true;
     const preferences = new PreferencesAdapter();
 
-    void preferences
-      .get<string>(themePreferenceKey)
-      .then((storedTheme) => {
-        if (mounted && isThemePreference(storedTheme)) {
-          setStoredThemePreference(storedTheme);
+    void Promise.all([
+      preferences.get<string>(colorwayPreferenceKey),
+      preferences.get<string>(appearancePreferenceKey),
+      preferences.get<string>(retiredThemePreferenceKey),
+    ])
+      .then(([storedColorway, storedAppearance, retiredPreference]) => {
+        if (!mounted) {
+          return;
         }
+
+        if (isColorwayId(storedColorway) || isAppearancePreference(storedAppearance)) {
+          if (isColorwayId(storedColorway)) setStoredColorway(storedColorway);
+          if (isAppearancePreference(storedAppearance))
+            setStoredAppearancePreference(storedAppearance);
+          return;
+        }
+
+        const migratedPreferences = migrateRetiredThemePreference(retiredPreference);
+        if (migratedPreferences === undefined) {
+          return;
+        }
+
+        setStoredColorway(migratedPreferences.colorway);
+        setStoredAppearancePreference(migratedPreferences.appearance);
+        return Promise.all([
+          preferences.set(colorwayPreferenceKey, migratedPreferences.colorway),
+          preferences.set(appearancePreferenceKey, migratedPreferences.appearance),
+          preferences.remove(retiredThemePreferenceKey),
+        ]).then(() => undefined);
       })
       .catch(() => {
         // The visual default remains available if IndexedDB is unavailable.
@@ -75,20 +112,33 @@ export function useThemePreference(): ThemePreferenceState {
   }, []);
 
   useEffect(() => {
-    applyTheme(themePreference, systemPrefersLight);
-  }, [systemPrefersLight, themePreference]);
+    applyTheme(colorway, appearancePreference, systemPrefersLight);
+  }, [appearancePreference, colorway, systemPrefersLight]);
 
   useEffect(() => {
     if (!preferencesLoaded) {
       return;
     }
 
-    void new PreferencesAdapter().set(themePreferenceKey, themePreference).catch(() => undefined);
-  }, [preferencesLoaded, themePreference]);
+    const preferences = new PreferencesAdapter();
+    void Promise.all([
+      preferences.set(colorwayPreferenceKey, colorway),
+      preferences.set(appearancePreferenceKey, appearancePreference),
+    ]).catch(() => undefined);
+  }, [appearancePreference, colorway, preferencesLoaded]);
 
-  const setThemePreference = useCallback((preference: ThemePreference) => {
-    setStoredThemePreference(preference);
+  const setColorway = useCallback((nextColorway: ColorwayId) => {
+    setStoredColorway(nextColorway);
   }, []);
 
-  return { themePreference, setThemePreference };
+  const setAppearancePreference = useCallback((nextAppearance: AppearancePreference) => {
+    setStoredAppearancePreference(nextAppearance);
+  }, []);
+
+  return {
+    colorway,
+    setColorway,
+    appearancePreference,
+    setAppearancePreference,
+  };
 }

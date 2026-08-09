@@ -11,6 +11,8 @@ import type {
   CommandRejection,
   CommandResult,
   ControllerDefinition,
+  DomainAction,
+  DomainAdapter,
   DomainEvent,
   DomainEventType,
   KernelOptions,
@@ -132,6 +134,7 @@ function reduceEvent(
   state: RuntimeState,
   event: DomainEvent,
   definitions: SimulationDefinitions,
+  domainAdapter: DomainAdapter | undefined,
 ): RuntimeState {
   switch (event.type) {
     case 'command.accepted': {
@@ -246,8 +249,17 @@ function reduceEvent(
 
       return stateWithRecord(state, 'alarms', alarmId, {
         active: event.type === 'alarm.activated',
+        acknowledged: event.type === 'alarm.activated' ? false : alarm.acknowledged,
         lastChangedAtMs: event.atMs,
       });
+    }
+    case 'alarm.acknowledged': {
+      const alarmId = getString(event.data, 'alarmId');
+      const alarm = state.alarms[alarmId];
+      if (alarm === undefined) {
+        throw new Error(`Cannot acknowledge unknown alarm "${alarmId}".`);
+      }
+      return stateWithRecord(state, 'alarms', alarmId, { ...alarm, acknowledged: true });
     }
     case 'failure.activated':
     case 'failure.cleared': {
@@ -286,14 +298,15 @@ function reduceEvent(
         },
       };
     case 'simulation.reset':
-      return createInitialRuntimeState(definitions);
+      return createInitialRuntimeState(definitions, domainAdapter?.initialState);
     case 'command.rejected':
       return state;
     case 'snapshot.restored':
       return asRuntimeState(event.data.snapshot);
     default: {
-      const unhandled: never = event.type;
-      throw new Error(`Unhandled event type "${unhandled}".`);
+      const reduced = domainAdapter?.reduceEvent(state, event);
+      if (reduced !== undefined) return reduced;
+      throw new Error(`Unhandled event type "${event.type}".`);
     }
   }
 }
@@ -335,9 +348,10 @@ export function createSimulationKernel(
 ): SimulationKernel {
   validateDefinitions(inputDefinitions);
   const definitions = cloneAndFreeze(inputDefinitions);
+  const domainAdapter = options.domainAdapter;
   let runtime =
     options.initialState === undefined
-      ? createInitialRuntimeState(definitions)
+      ? createInitialRuntimeState(definitions, options.domainAdapter?.initialState)
       : cloneAndFreeze(options.initialState);
 
   if (runtime.definitionsId !== definitions.id) {
@@ -368,7 +382,7 @@ export function createSimulationKernel(
     data: Readonly<Record<string, unknown>> = {},
   ): DomainEvent {
     const event = makeEvent(type, origin.causationId, origin.correlationId, data);
-    const reduced = reduceEvent(runtime, event, definitions);
+    const reduced = reduceEvent(runtime, event, definitions, domainAdapter);
     runtime = cloneAndFreeze({
       ...reduced,
       events: [...reduced.events, event],
@@ -396,6 +410,40 @@ export function createSimulationKernel(
       evidence,
       rejection,
     };
+  }
+
+  function emitDomainActions(
+    events: DomainEvent[],
+    origin: DispatchOrigin,
+    actions: readonly DomainAction[],
+  ): void {
+    for (const action of actions) {
+      if (action.kind === 'event') {
+        emit(events, action.event.type, origin, action.event.data ?? {});
+        continue;
+      }
+
+      const schedule = action.schedule;
+      const item: ScheduledItem = {
+        id: schedule.scheduleId,
+        dueAtMs: schedule.dueAtMs,
+        order: runtime.scheduler.nextOrder,
+        work: { kind: 'command', command: schedule.command },
+        causationId: origin.causationId,
+        correlationId: schedule.correlationId ?? origin.correlationId,
+      };
+      emit(events, 'scheduler.scheduled', origin, { item });
+    }
+  }
+
+  function runDomainClockAdvance(
+    events: DomainEvent[],
+    origin: DispatchOrigin,
+    fromTimeMs: number,
+    toTimeMs: number,
+  ): void {
+    const actions = domainAdapter?.onClockAdvanced?.(runtime, fromTimeMs, toTimeMs) ?? [];
+    emitDomainActions(events, origin, actions);
   }
 
   function validate(command: SimulationCommand): ValidationResult {
@@ -602,6 +650,47 @@ export function createSimulationKernel(
 
         return { accepted: true, evidence: [] };
       }
+      case 'alarm.acknowledge':
+        return runtime.alarms[command.alarmId] === undefined
+          ? {
+              accepted: false,
+              evidence: [],
+              rejection: createRejection(
+                'invalid-command',
+                `Alarm "${command.alarmId}" is not defined.`,
+              ),
+            }
+          : { accepted: true, evidence: [] };
+      case 'domain.command': {
+        const adapter = domainAdapter;
+        if (
+          adapter === undefined ||
+          !adapter.isCommand(command) ||
+          command.domainId !== adapter.id
+        ) {
+          return {
+            accepted: false,
+            evidence: [],
+            rejection: createRejection(
+              'invalid-command',
+              `Domain command "${command.domainId}" is unavailable.`,
+            ),
+          };
+        }
+        const result = adapter.validateCommand(command, runtime);
+        return result.accepted
+          ? { accepted: true, evidence: result.evidence ?? [] }
+          : {
+              accepted: false,
+              evidence: result.evidence ?? [],
+              rejection:
+                result.rejection ??
+                createRejection(
+                  'invalid-command',
+                  `Domain command "${command.action}" was rejected.`,
+                ),
+            };
+      }
       case 'scheduler.schedule':
         return isFiniteNonNegativeInteger(command.dueAtMs) &&
           command.dueAtMs >= runtime.clock.currentTimeMs &&
@@ -663,7 +752,10 @@ export function createSimulationKernel(
           throw new Error(`Alarm "${definition.id}" has no runtime state.`);
         }
 
-        const shouldBeActive = evaluateBooleanRule(definition.when, runtime);
+        const shouldBeActive =
+          definition.when === undefined
+            ? (domainAdapter?.alarmConditions?.(runtime)[definition.id] ?? false)
+            : evaluateBooleanRule(definition.when, runtime);
         if (alarm.active !== shouldBeActive) {
           emit(events, shouldBeActive ? 'alarm.activated' : 'alarm.cleared', origin, {
             alarmId: definition.id,
@@ -689,7 +781,10 @@ export function createSimulationKernel(
     const targetPaths = rules.map((rule) => rule.targetPath);
 
     for (let iteration = 0; iteration < maximumIterations; iteration += 1) {
-      const signature = getStabilizationSignature(runtime, targetPaths);
+      const signature = [
+        getStabilizationSignature(runtime, targetPaths),
+        domainAdapter?.stabilizationSignature?.(runtime) ?? '',
+      ].join('||');
       if (signatures.has(signature)) {
         const detail = 'Repeated stabilization state detected.';
         emit(events, 'stabilization.failed', origin, {
@@ -728,6 +823,12 @@ export function createSimulationKernel(
           });
           changed = true;
         }
+      }
+
+      const domainActions = domainAdapter?.stabilize?.(runtime) ?? [];
+      if (domainActions.length > 0) {
+        emitDomainActions(events, origin, domainActions);
+        changed = true;
       }
 
       if (!changed) {
@@ -781,13 +882,17 @@ export function createSimulationKernel(
       }
 
       if (runtime.clock.currentTimeMs < nextItem.dueAtMs) {
+        const fromTimeMs = runtime.clock.currentTimeMs;
         emit(events, 'clock.advanced', origin, { toTimeMs: nextItem.dueAtMs });
+        runDomainClockAdvance(events, origin, fromTimeMs, nextItem.dueAtMs);
       }
       processScheduledItem(events, nextItem);
     }
 
     if (runtime.clock.currentTimeMs < targetTimeMs) {
+      const fromTimeMs = runtime.clock.currentTimeMs;
       emit(events, 'clock.advanced', origin, { toTimeMs: targetTimeMs });
+      runDomainClockAdvance(events, origin, fromTimeMs, targetTimeMs);
       reconcileAlarms(events, origin);
     }
   }
@@ -879,6 +984,17 @@ export function createSimulationKernel(
       case 'failure.clear':
         emit(events, 'failure.cleared', origin, { failureId: command.failureId });
         break;
+      case 'alarm.acknowledge':
+        emit(events, 'alarm.acknowledged', origin, { alarmId: command.alarmId });
+        break;
+      case 'domain.command': {
+        const adapter = domainAdapter;
+        if (adapter === undefined || !adapter.isCommand(command)) {
+          throw new Error(`Validated domain command "${command.domainId}" has no adapter.`);
+        }
+        emitDomainActions(events, origin, adapter.handleCommand(command, runtime));
+        break;
+      }
       case 'scheduler.schedule': {
         const item: ScheduledItem = {
           id: command.scheduleId,
@@ -973,7 +1089,7 @@ export function createSimulationKernel(
       });
       // Snapshot restoration intentionally does not append the event: the restored runtime must
       // be byte-for-byte equivalent to the captured snapshot for deterministic checksum checks.
-      runtime = cloneAndFreeze(reduceEvent(runtime, event, definitions));
+      runtime = cloneAndFreeze(reduceEvent(runtime, event, definitions, domainAdapter));
       return {
         accepted: true,
         commandId,
@@ -984,7 +1100,7 @@ export function createSimulationKernel(
     reset: (commandId, correlationId) =>
       dispatchInternal(createClockCommand(commandId, correlationId, 'simulation.reset'), true),
     replay: (commands = runtime.commandLog) => {
-      const replayKernel = createSimulationKernel(definitions);
+      const replayKernel = createSimulationKernel(definitions, { domainAdapter });
       for (const command of commands) {
         const result = replayKernel.dispatch(command);
         if (!result.accepted) {

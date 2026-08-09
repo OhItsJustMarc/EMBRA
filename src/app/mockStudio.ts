@@ -21,11 +21,25 @@ export interface MockEquipment {
     readonly x: number;
     readonly y: number;
   };
+  readonly commandedState?: string;
+  readonly physicalState?: string;
+  readonly indicatedState?: string;
+  readonly controllerObservedState?: string;
+  readonly activeTimer?: string;
+  readonly permissives?: string;
+  readonly interlocks?: string;
 }
 
 export interface DiagramConnection {
+  readonly id: string;
   readonly from: string;
   readonly to: string;
+  /** Presentation-only state. It is supplied by the live Phase 3 snapshot or a read-only fixture. */
+  readonly display: {
+    readonly medium: 'electrical' | 'fluid' | 'control';
+    readonly state: 'energized' | 'flowing' | 'inactive' | 'bad-data';
+    readonly direction: 'forward' | 'reverse';
+  };
 }
 
 export interface MockStudio {
@@ -39,12 +53,13 @@ export interface MockStudio {
 }
 
 export interface MockAlarm {
-  readonly severity: 'Advisory' | 'Notice';
+  readonly severity: 'Advisory' | 'Notice' | 'CRITICAL' | 'WARNING' | 'ADVISORY' | 'INFO';
   readonly title: string;
   readonly detail: string;
 }
 
 export interface MockTimelineEvent {
+  readonly id?: string;
   readonly time: string;
   readonly title: string;
   readonly detail: string;
@@ -197,14 +212,54 @@ export const mockStudios: Readonly<Record<StudioId, MockStudio>> = {
       },
     ],
     connections: [
-      { from: 'UTILITY-A', to: 'MAIN-A' },
-      { from: 'MAIN-A', to: 'TRANSFORMER-A' },
-      { from: 'TRANSFORMER-A', to: 'CRITICAL-BUS-A' },
-      { from: 'CRITICAL-BUS-A', to: 'MECHANICAL-DISTRIBUTION' },
-      { from: 'CRITICAL-BUS-A', to: 'UPS-A' },
-      { from: 'UPS-A', to: 'CRITICAL-LOAD' },
-      { from: 'GENERATOR-A', to: 'GEN-BREAKER-A' },
-      { from: 'GEN-BREAKER-A', to: 'CRITICAL-BUS-A' },
+      {
+        id: 'utility-main',
+        from: 'UTILITY-A',
+        to: 'MAIN-A',
+        display: { medium: 'electrical', state: 'energized', direction: 'forward' },
+      },
+      {
+        id: 'main-transformer',
+        from: 'MAIN-A',
+        to: 'TRANSFORMER-A',
+        display: { medium: 'electrical', state: 'energized', direction: 'forward' },
+      },
+      {
+        id: 'transformer-bus',
+        from: 'TRANSFORMER-A',
+        to: 'CRITICAL-BUS-A',
+        display: { medium: 'electrical', state: 'energized', direction: 'forward' },
+      },
+      {
+        id: 'bus-mechanical-distribution',
+        from: 'CRITICAL-BUS-A',
+        to: 'MECHANICAL-DISTRIBUTION',
+        display: { medium: 'electrical', state: 'energized', direction: 'forward' },
+      },
+      {
+        id: 'bus-ups',
+        from: 'CRITICAL-BUS-A',
+        to: 'UPS-A',
+        display: { medium: 'electrical', state: 'energized', direction: 'forward' },
+      },
+      {
+        id: 'ups-critical-load',
+        from: 'UPS-A',
+        to: 'CRITICAL-LOAD',
+        display: { medium: 'electrical', state: 'energized', direction: 'forward' },
+      },
+      {
+        id: 'generator-generator-breaker',
+        from: 'GENERATOR-A',
+        to: 'GEN-BREAKER-A',
+        display: { medium: 'electrical', state: 'inactive', direction: 'forward' },
+      },
+      {
+        id: 'generator-breaker-bus',
+        from: 'GEN-BREAKER-A',
+        to: 'CRITICAL-BUS-A',
+        display: { medium: 'electrical', state: 'inactive', direction: 'forward' },
+      },
     ],
   },
   mechanical: {
@@ -321,13 +376,48 @@ export const mockStudios: Readonly<Record<StudioId, MockStudio>> = {
       },
     ],
     connections: [
-      { from: 'MECH-DIST', to: 'CHWP-1' },
-      { from: 'CHWP-1', to: 'CHILLER-1' },
-      { from: 'CHILLER-1', to: 'CHW-SUPPLY' },
-      { from: 'CHW-SUPPLY', to: 'CHW-VALVE-1' },
-      { from: 'CHW-VALVE-1', to: 'CRAH-1' },
-      { from: 'CRAH-1', to: 'CHW-RETURN' },
-      { from: 'CHW-RETURN', to: 'CHWP-1' },
+      {
+        id: 'mechanical-power-feed',
+        from: 'MECH-DIST',
+        to: 'CHWP-1',
+        display: { medium: 'control', state: 'inactive', direction: 'forward' },
+      },
+      {
+        id: 'pump-chiller',
+        from: 'CHWP-1',
+        to: 'CHILLER-1',
+        display: { medium: 'fluid', state: 'inactive', direction: 'forward' },
+      },
+      {
+        id: 'chiller-supply',
+        from: 'CHILLER-1',
+        to: 'CHW-SUPPLY',
+        display: { medium: 'fluid', state: 'inactive', direction: 'forward' },
+      },
+      {
+        id: 'supply-valve',
+        from: 'CHW-SUPPLY',
+        to: 'CHW-VALVE-1',
+        display: { medium: 'fluid', state: 'inactive', direction: 'forward' },
+      },
+      {
+        id: 'valve-crah',
+        from: 'CHW-VALVE-1',
+        to: 'CRAH-1',
+        display: { medium: 'fluid', state: 'inactive', direction: 'forward' },
+      },
+      {
+        id: 'crah-return',
+        from: 'CRAH-1',
+        to: 'CHW-RETURN',
+        display: { medium: 'fluid', state: 'inactive', direction: 'forward' },
+      },
+      {
+        id: 'return-pump',
+        from: 'CHW-RETURN',
+        to: 'CHWP-1',
+        display: { medium: 'fluid', state: 'inactive', direction: 'forward' },
+      },
     ],
   },
 };

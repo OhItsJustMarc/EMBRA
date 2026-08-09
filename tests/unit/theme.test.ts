@@ -1,26 +1,50 @@
-import { getThemeDefinition, isThemePreference, resolveTheme, themeDefinitions } from '@/app/theme';
+import {
+  colorwayDefinitions,
+  defaultAppearancePreference,
+  defaultColorway,
+  getColorwayDefinition,
+  isAppearancePreference,
+  isColorwayId,
+  resolveTheme,
+} from '@/app/theme';
 
-describe('theme catalog', () => {
-  it('includes the complete Phase 1 dark and light preset set', () => {
-    expect(themeDefinitions.map((theme) => theme.id)).toEqual([
-      'matrix-dark',
-      'equinix-dark',
-      'cobalt-dark',
-      'reactor-dark',
-      'graphite-dark',
-      'matrix-light',
-      'equinix-light',
-      'blueprint-light',
-      'cleanroom-light',
-      'paper-light',
+describe('neutral theme catalog', () => {
+  it('contains the ten ordered production colorways', () => {
+    expect(colorwayDefinitions.map((colorway) => colorway.id)).toEqual([
+      'verdant-alloy',
+      'command-gold',
+      'emerald-signal',
+      'polar-crystal',
+      'tungsten-gold',
+      'azure-lab',
+      'arc-violet',
+      'crimson-steel',
+      'neon-pulse',
+      'indigo-command',
     ]);
   });
 
-  it('accepts persisted preset IDs and resolves Follow system predictably', () => {
-    expect(isThemePreference('cobalt-dark')).toBe(true);
-    expect(isThemePreference('paper-light')).toBe(true);
-    expect(isThemePreference('not-a-theme')).toBe(false);
-    expect(resolveTheme('system', false)).toEqual(getThemeDefinition('matrix-dark'));
-    expect(resolveTheme('system', true)).toEqual(getThemeDefinition('matrix-light'));
+  it('defaults a new installation to Command Gold Dark', () => {
+    expect(defaultColorway).toBe('command-gold');
+    expect(defaultAppearancePreference).toBe('dark');
+  });
+
+  it('resolves every colorway with light, dark, and system appearance preferences', () => {
+    for (const colorway of colorwayDefinitions) {
+      expect(isColorwayId(colorway.id)).toBe(true);
+      expect(resolveTheme(colorway.id, 'light', false)).toEqual({
+        colorway: getColorwayDefinition(colorway.id),
+        appearance: 'light',
+      });
+      expect(resolveTheme(colorway.id, 'dark', true)).toEqual({
+        colorway: getColorwayDefinition(colorway.id),
+        appearance: 'dark',
+      });
+      expect(resolveTheme(colorway.id, 'system', true).appearance).toBe('light');
+      expect(resolveTheme(colorway.id, 'system', false).appearance).toBe('dark');
+    }
+
+    expect(isAppearancePreference('system')).toBe(true);
+    expect(isAppearancePreference('not-an-appearance')).toBe(false);
   });
 });

@@ -38,7 +38,7 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        globPatterns: ['**/*.{css,html,ico,js,json,svg,webmanifest}'],
+        globPatterns: ['**/*.{css,html,ico,js,json,png,svg,webmanifest}'],
         navigateFallback: '/index.html',
         skipWaiting: true,
       },

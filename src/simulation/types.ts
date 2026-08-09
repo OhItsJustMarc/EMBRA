@@ -89,7 +89,8 @@ export interface RequirementDefinition {
 export interface AlarmDefinition {
   readonly id: string;
   readonly severity: 'advisory' | 'warning' | 'alarm';
-  readonly when: RuleExpression;
+  /** Generic definitions use a rule; a registered domain may supply the condition. */
+  readonly when?: RuleExpression;
 }
 
 export interface FailureDefinition {
@@ -134,6 +135,7 @@ export interface ControllerRuntimeState {
 
 export interface AlarmRuntimeState {
   readonly active: boolean;
+  readonly acknowledged: boolean;
   readonly lastChangedAtMs?: number;
 }
 
@@ -189,13 +191,15 @@ export type DomainEventType =
   | 'controller.transitioned'
   | 'alarm.activated'
   | 'alarm.cleared'
+  | 'alarm.acknowledged'
   | 'failure.activated'
   | 'failure.cleared'
   | 'state.stabilized'
   | 'stabilization.completed'
   | 'stabilization.failed'
   | 'simulation.reset'
-  | 'snapshot.restored';
+  | 'snapshot.restored'
+  | `domain.${string}`;
 
 export interface DomainEvent {
   readonly id: string;
@@ -217,6 +221,8 @@ export interface RuntimeState {
   readonly timers: Readonly<Record<string, TimerRuntimeState>>;
   readonly scheduler: SchedulerRuntimeState;
   readonly stabilization: StabilizationRuntimeState;
+  /** Domain-owned serializable state, reduced only by its registered adapter. */
+  readonly domain: JsonValue;
   readonly events: readonly DomainEvent[];
   readonly commandLog: readonly SimulationCommand[];
   readonly nextEventSequence: number;
@@ -264,9 +270,23 @@ export type FailureClearCommand = CommandBase & {
   readonly type: 'failure.clear';
   readonly failureId: string;
 };
+export type AlarmAcknowledgeCommand = CommandBase & {
+  readonly type: 'alarm.acknowledge';
+  readonly alarmId: string;
+};
+export type DomainCommand = CommandBase & {
+  readonly type: 'domain.command';
+  readonly domainId: string;
+  readonly action: string;
+  readonly payload?: JsonValue;
+};
 
 export type SchedulableCommand =
-  EquipmentCommand | ControllerSignalCommand | FailureActivateCommand | FailureClearCommand;
+  | EquipmentCommand
+  | ControllerSignalCommand
+  | FailureActivateCommand
+  | FailureClearCommand
+  | DomainCommand;
 
 export type ScheduleCommand = CommandBase & {
   readonly type: 'scheduler.schedule';
@@ -288,6 +308,8 @@ export type SimulationCommand =
   | ControllerSignalCommand
   | FailureActivateCommand
   | FailureClearCommand
+  | AlarmAcknowledgeCommand
+  | DomainCommand
   | ScheduleCommand
   | StabilizeCommand
   | ResetCommand;
@@ -313,8 +335,50 @@ export interface CommandRejection {
     | 'invalid-transition'
     | 'permissive-unsatisfied'
     | 'interlock-active'
-    | 'failure-not-clearable';
+    | 'failure-not-clearable'
+    | (string & {});
   readonly message: string;
+  readonly requiredCondition?: string;
+}
+
+export interface DomainEventDraft {
+  readonly type: `domain.${string}`;
+  readonly data?: Readonly<Record<string, JsonValue>>;
+}
+
+export interface DomainScheduleDraft {
+  readonly scheduleId: string;
+  readonly dueAtMs: number;
+  readonly command: DomainCommand;
+  /** Defaults to the originating command correlation. */
+  readonly correlationId?: string;
+}
+
+export type DomainAction =
+  | { readonly kind: 'event'; readonly event: DomainEventDraft }
+  | { readonly kind: 'schedule'; readonly schedule: DomainScheduleDraft };
+
+export interface DomainValidation {
+  readonly accepted: boolean;
+  readonly evidence?: readonly RequirementEvidence[];
+  readonly rejection?: CommandRejection;
+}
+
+export interface DomainAdapter {
+  readonly id: string;
+  readonly initialState: JsonValue;
+  isCommand(command: SimulationCommand): command is DomainCommand;
+  validateCommand(command: DomainCommand, state: RuntimeState): DomainValidation;
+  handleCommand(command: DomainCommand, state: RuntimeState): readonly DomainAction[];
+  reduceEvent(state: RuntimeState, event: DomainEvent): RuntimeState | undefined;
+  onClockAdvanced?(
+    state: RuntimeState,
+    fromTimeMs: number,
+    toTimeMs: number,
+  ): readonly DomainAction[];
+  stabilize?(state: RuntimeState): readonly DomainAction[];
+  stabilizationSignature?(state: RuntimeState): string;
+  alarmConditions?(state: RuntimeState): Readonly<Record<string, boolean>>;
 }
 
 export interface StabilizationReport {
@@ -347,6 +411,8 @@ export interface ReplayResult {
 
 export interface KernelOptions {
   readonly initialState?: RuntimeState;
+  /** React-free domain behaviour hosted by the shared kernel. */
+  readonly domainAdapter?: DomainAdapter;
 }
 
 export interface SimulationKernel {

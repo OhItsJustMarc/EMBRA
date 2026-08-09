@@ -4,13 +4,19 @@ This repository is the browser-only, offline training application for critical-f
 operations. Phase 0 supplies its strict TypeScript/React/Vite foundation, local persistence
 adapters, offline production shell, portable packaging, and verification tooling.
 
-Phase 1 provides a read-only Electrical and Mechanical Studio shell with fixed diagrams, mocked
-equipment details, local UI preferences, and offline support. Simulation state, equipment behavior,
-command execution, and scenarios remain future phases.
+Phase 1 provides the accepted fixed-diagram SCADA shell, local UI preferences, themes, and offline
+support. The Mechanical Studio remains a read-only mock until Phase 4.
 
-Phase 2 adds a headless deterministic kernel under `src/simulation`. It is intentionally not wired
-to the accepted Phase 1 HMI and contains generic test fixtures only; electrical and mechanical
-operating behaviour remains out of scope until later phases.
+Phase 2 adds a headless deterministic kernel under `src/simulation`. Phase 3 adds the specialized,
+React-free electrical domain under `src/electrical` and connects the Electrical Studio to its
+immutable state snapshots. Electrical commands, breakers, generator transfer, UPS battery behavior,
+alarms, failures, replay, and checksums are implemented; Mechanical operating behavior remains out
+of scope until Phase 4.
+
+The Phase 3 HMI uses the same fixed SVG diagrams on tablet and desktop. Electrical path markers are
+a restrained presentation of existing energized-segment state; the current Mechanical mock reports
+0 L/s and intentionally shows no fluid motion until an approved Phase 4 flow snapshot exists.
+Motion and interaction-density preferences remain local and offline.
 
 ## Prerequisites
 
@@ -55,6 +61,9 @@ that the page reloads while the browser context is offline.
 
 - [`docs/PHASE_2_SHARED_SIMULATION_KERNEL.md`](docs/PHASE_2_SHARED_SIMULATION_KERNEL.md) —
   Phase 2 kernel boundaries and replay contract.
+
+- [`docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md`](docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md) —
+  Phase 3 electrical behavior, values, and boundaries.
 
 - [`CURRENT_TASK.md`](CURRENT_TASK.md) — active authorized phase.
 - [`docs/PHASE_0_FOUNDATION.md`](docs/PHASE_0_FOUNDATION.md) — Phase 0 boundaries.
