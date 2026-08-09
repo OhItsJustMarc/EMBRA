@@ -607,7 +607,7 @@ export function StudioDiagram({
       <div className="diagram-panel__toolbar" data-interaction-mode={interactionMode}>
         <div className="diagram-panel__title-group">
           <p className="technical-label">
-            {studio.id === 'electrical' ? 'ONE-LINE · LIVE KERNEL' : 'P&ID · READ ONLY'}
+            {studio.id === 'electrical' ? 'ONE-LINE · LIVE KERNEL' : 'P&ID · LIVE KERNEL'}
           </p>
           <h2 id="diagram-heading">{studio.name} schematic</h2>
         </div>

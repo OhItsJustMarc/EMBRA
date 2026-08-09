@@ -3,6 +3,16 @@ import {
   electricalEngineering,
   electricalFailureIds,
 } from '@/electrical/definitions';
+import {
+  createInitialMechanicalState,
+  handleMechanicalCommand,
+  mechanicalAlarmDefinitions,
+  mechanicalAlarmConditions,
+  mechanicalFailureIds,
+  mechanicalFailures,
+  stabilizeMechanicalDomain,
+  validateMechanicalCommand,
+} from '@/mechanical';
 import { solveElectricalTopology, type ElectricalFailureStates } from '@/electrical/solver';
 import type {
   BreakerId,
@@ -31,8 +41,11 @@ import {
 } from '@/simulation';
 
 const electricalDefinitionId = 'mvp-0.1-electrical-a' as const;
-const domainId = 'electrical';
+const domainId = 'facility';
+const electricalDomainId = 'electrical';
+const mechanicalDomainId = 'mechanical';
 const stateEvent = 'domain.electrical.state';
+const mechanicalStateEvent = 'domain.mechanical.state';
 const transferEvent = 'domain.electrical.transfer.transitioned';
 
 function fourState(value: string): FourStateEquipment {
@@ -78,6 +91,7 @@ function initialDomainState(): ElectricalDomainState {
     mechanicalDistribution: fourState('energized'),
     transfer: { state: 'NORMAL' as TransferState },
     parallelCloseAttempted: false,
+    mechanical: createInitialMechanicalState(),
   };
   const state = { ...base, derived: {} as ElectricalDomainState['derived'] };
   return { ...state, derived: solveElectricalTopology(state, inactiveFailures()) };
@@ -117,8 +131,8 @@ function domainCommand(
   correlationId?: string,
 ): DomainCommand {
   return correlationId === undefined
-    ? { id, type: 'domain.command', domainId, action, payload }
-    : { id, correlationId, type: 'domain.command', domainId, action, payload };
+    ? { id, type: 'domain.command', domainId: electricalDomainId, action, payload }
+    : { id, correlationId, type: 'domain.command', domainId: electricalDomainId, action, payload };
 }
 
 function scheduled(
@@ -1164,12 +1178,48 @@ const electricalAdapter: DomainAdapter = {
   id: domainId,
   initialState: initialDomainState() as unknown as JsonValue,
   isCommand: (command): command is DomainCommand =>
-    command.type === 'domain.command' && command.domainId === domainId,
-  validateCommand: commandValidation,
-  handleCommand: handleDomainCommand,
+    command.type === 'domain.command' &&
+    (command.domainId === electricalDomainId || command.domainId === mechanicalDomainId),
+  validateCommand: (command, runtime) => {
+    if (command.domainId === mechanicalDomainId) {
+      const state = domainState(runtime);
+      return validateMechanicalCommand(
+        command,
+        state.mechanical,
+        state.derived.mechanicalDistributionEnergized,
+        mechanicalFailures(runtime),
+      );
+    }
+    return commandValidation(command, runtime);
+  },
+  handleCommand: (command, runtime) => {
+    if (command.domainId === mechanicalDomainId) {
+      const state = domainState(runtime);
+      return handleMechanicalCommand(
+        command,
+        state.mechanical,
+        state.derived.mechanicalDistributionEnergized,
+        mechanicalFailures(runtime),
+        runtime.clock.currentTimeMs,
+      );
+    }
+    return handleDomainCommand(command, runtime);
+  },
   reduceEvent: (runtime, event) => {
+    if (event.type === mechanicalStateEvent) {
+      const value = event.data.state;
+      if (value === null || typeof value !== 'object' || Array.isArray(value))
+        throw new Error('Mechanical state event is invalid.');
+      return {
+        ...runtime,
+        domain: { ...domainState(runtime), mechanical: value as JsonValue } as unknown as JsonValue,
+      };
+    }
     if (event.type !== stateEvent) {
-      return event.type.startsWith('domain.electrical.') ? runtime : undefined;
+      return event.type.startsWith('domain.electrical.') ||
+        event.type.startsWith('domain.mechanical.')
+        ? runtime
+        : undefined;
     }
     const value = event.data.state;
     if (value === null || typeof value !== 'object' || Array.isArray(value))
@@ -1177,16 +1227,33 @@ const electricalAdapter: DomainAdapter = {
     return { ...runtime, domain: value as JsonValue };
   },
   onClockAdvanced,
-  stabilize: stabilizeDomain,
+  stabilize: (runtime) => {
+    const electricalActions = stabilizeDomain(runtime);
+    if (electricalActions.length > 0) return electricalActions;
+    const state = domainState(runtime);
+    return stabilizeMechanicalDomain(
+      state.mechanical,
+      state.derived.mechanicalDistributionEnergized,
+      mechanicalFailures(runtime),
+      runtime.clock.currentTimeMs,
+      runtime.events.at(-1)?.correlationId ?? `mechanical-${runtime.clock.currentTimeMs}`,
+    );
+  },
   stabilizationSignature: (runtime) => JSON.stringify(runtime.domain),
-  alarmConditions,
+  alarmConditions: (runtime) => ({
+    ...alarmConditions(runtime),
+    ...mechanicalAlarmConditions(domainState(runtime).mechanical, mechanicalFailures(runtime)),
+  }),
 };
 
 const sharedDefinitions: SimulationDefinitions = {
   id: electricalDefinitionId,
   equipment: [],
-  failures: electricalFailureIds.map((id) => ({ id, clearable: true })),
-  alarms: electricalAlarmDefinitions.map(([id, severity]) => ({
+  failures: [...electricalFailureIds, ...mechanicalFailureIds].map((id) => ({
+    id,
+    clearable: true,
+  })),
+  alarms: [...electricalAlarmDefinitions, ...mechanicalAlarmDefinitions].map(([id, severity]) => ({
     id,
     severity:
       severity === 'CRITICAL'
@@ -1201,7 +1268,7 @@ const sharedDefinitions: SimulationDefinitions = {
 function project(runtime: RuntimeState): ElectricalRuntimeState {
   const domain = domainState(runtime);
   const failureState = Object.fromEntries(
-    electricalFailureIds.map((id) => [
+    [...electricalFailureIds, ...mechanicalFailureIds].map((id) => [
       id,
       {
         id,
@@ -1211,7 +1278,7 @@ function project(runtime: RuntimeState): ElectricalRuntimeState {
     ]),
   ) as ElectricalRuntimeState['failures'];
   const alarms = Object.fromEntries(
-    electricalAlarmDefinitions.map(([id, severity, title]) => {
+    [...electricalAlarmDefinitions, ...mechanicalAlarmDefinitions].map(([id, severity, title]) => {
       const alarm = runtime.alarms[id];
       return [
         id,
@@ -1260,6 +1327,20 @@ function mapCommand(command: ElectricalCommand): SimulationCommand {
           type: 'failure.clear',
           failureId: command.failureId,
         };
+  if (command.type === 'mechanical.failure.set')
+    return command.active
+      ? {
+          id: command.id,
+          correlationId: command.correlationId,
+          type: 'failure.activate',
+          failureId: command.failureId,
+        }
+      : {
+          id: command.id,
+          correlationId: command.correlationId,
+          type: 'failure.clear',
+          failureId: command.failureId,
+        };
   if (command.type === 'breaker.command')
     return domainCommand(
       command.id,
@@ -1274,11 +1355,54 @@ function mapCommand(command: ElectricalCommand): SimulationCommand {
       { action: command.action },
       command.correlationId,
     );
+  if (command.type === 'pump.command')
+    return {
+      id: command.id,
+      correlationId: command.correlationId,
+      type: 'domain.command',
+      domainId: mechanicalDomainId,
+      action: 'pump',
+      payload: { action: command.action },
+    };
+  if (command.type === 'valve.command')
+    return {
+      id: command.id,
+      correlationId: command.correlationId,
+      type: 'domain.command',
+      domainId: mechanicalDomainId,
+      action: 'valve',
+      payload:
+        command.positionPercent === undefined
+          ? { action: command.action }
+          : { action: command.action, positionPercent: command.positionPercent },
+    };
+  if (command.type === 'chiller.command')
+    return {
+      id: command.id,
+      correlationId: command.correlationId,
+      type: 'domain.command',
+      domainId: mechanicalDomainId,
+      action: 'chiller',
+      payload: { action: command.action },
+    };
+  if (command.type === 'crah.command')
+    return {
+      id: command.id,
+      correlationId: command.correlationId,
+      type: 'domain.command',
+      domainId: mechanicalDomainId,
+      action: 'crah',
+      payload: { action: command.action },
+    };
   const ups = command as Extract<ElectricalCommand, { readonly type: 'ups.command' }>;
   return domainCommand(ups.id, 'ups', { action: ups.action }, ups.correlationId);
 }
 
-export function createElectricalKernel(): ElectricalKernel {
+/**
+ * Creates the only facility runtime. The historic electrical name remains as a compatibility
+ * alias for Phase 3 callers; no parallel electrical or mechanical kernel is created.
+ */
+export function createFacilityKernel(): ElectricalKernel {
   const sharedKernel = createSimulationKernel(sharedDefinitions, {
     domainAdapter: electricalAdapter,
   });
@@ -1297,6 +1421,8 @@ export function createElectricalKernel(): ElectricalKernel {
   };
 }
 
+export const createElectricalKernel = createFacilityKernel;
+
 /** Test-only electrical fixture proving the shared kernel reports a domain oscillation. */
 export function createElectricalOscillationFixture() {
   const oscillatingAdapter: DomainAdapter = {
@@ -1310,6 +1436,39 @@ export function createElectricalOscillationFixture() {
   };
   return createSimulationKernel(
     { ...sharedDefinitions, id: 'mvp-0.1-electrical-oscillation' },
+    { domainAdapter: oscillatingAdapter },
+  );
+}
+
+/** Test-only Phase 4 fixture proving mechanical stabilization uses the shared oscillation guard. */
+export function createMechanicalOscillationFixture() {
+  const oscillatingAdapter: DomainAdapter = {
+    ...electricalAdapter,
+    stabilize: (runtime) => {
+      const state = domainState(runtime);
+      const nextPosition = state.mechanical.valve.commandedPositionPercent === 0 ? 100 : 0;
+      return [
+        {
+          kind: 'event',
+          event: {
+            type: mechanicalStateEvent,
+            data: {
+              state: {
+                ...state.mechanical,
+                valve: {
+                  ...state.mechanical.valve,
+                  commandedPositionPercent: nextPosition,
+                  commandedState: `${nextPosition}% open`,
+                },
+              } as unknown as JsonValue,
+            },
+          },
+        },
+      ];
+    },
+  };
+  return createSimulationKernel(
+    { ...sharedDefinitions, id: 'mvp-0.1-mechanical-oscillation' },
     { domainAdapter: oscillatingAdapter },
   );
 }

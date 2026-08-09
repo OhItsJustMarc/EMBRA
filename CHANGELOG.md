@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.0-phase4 — 2026-08-09
+
+### Added
+
+- Live deterministic Mechanical Studio Logic on the shared Phase 2 facility runtime: fixed chilled-water topology, Pump 1, Control Valve, Chiller 1, CRAH 1, headers, electrical dependency, restart automation, solver, failures, alarms, immutable event timeline, replay, checksum, and oscillation coverage.
+- Mechanical HMI controls and faceplate projections for real shared-kernel equipment state, timers, permissives, interlocks, alarms, and event history, while preserving the accepted SCADA shell and Electrical Studio.
+- Valve false-indication failure control with shared failure/alarm/state event evidence, position-disagreement presentation, clear/reset behavior, deterministic replay coverage, and end-to-end browser coverage.
+
+### Changed
+
+- Extended the single facility adapter to host the mechanical domain without introducing a separate mechanical runtime or duplicating shared simulation infrastructure.
+- Updated the lockfile only for audited transitive security remediation: `fast-uri` 3.1.5, `js-yaml` 4.3.1, and `nanoid` 3.3.18; no direct dependency was added and no forced upgrade was used.
+
+### Verified
+
+- Final Phase 4 gate passed: 64 Vitest tests, 2 asset tests, 5 packaged-server tests, 5 Python static-server tests, and 41 Playwright tests; typecheck, lint, formatting, production build, portable packaging, and offline reload passed.
+- `npm.cmd audit` reports 0 vulnerabilities. The portable archive is `release/critical-facilities-lab-mvp-0.1.zip`.
+
 ## 0.1.0-phase3 — 2026-08-09
 
 ### Added

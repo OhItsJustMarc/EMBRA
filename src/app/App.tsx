@@ -7,19 +7,14 @@ import { StudioDiagram } from '@/app/components/StudioDiagram';
 import { ThemeSelector } from '@/app/components/ThemeSelector';
 import { useDisplayPreferences } from '@/app/displayPreferences';
 import { getEquipmentToneLabel } from '@/app/hmiPresentation';
-import {
-  getEquipment,
-  mockAlarms,
-  mockStudios,
-  mockTimeline,
-  type StudioId,
-} from '@/app/mockStudio';
+import { getEquipment, mockStudios, type StudioId } from '@/app/mockStudio';
 import { useStudioPreferences } from '@/app/useStudioPreferences';
 import { useSimulationRunner } from '@/app/useSimulationRunner';
 import { resolveTheme } from '@/app/theme';
 import { useThemePreference } from '@/app/useThemePreference';
 import {
-  createElectricalKernel,
+  createFacilityKernel,
+  type ElectricalAlarmRuntime,
   type ElectricalCommand,
   type ElectricalFailureId,
 } from '@/electrical';
@@ -28,18 +23,42 @@ import {
   presentElectricalStudio,
   presentElectricalTimeline,
 } from '@/electrical/presentation';
+import {
+  presentMechanicalAlarms,
+  presentMechanicalStudio,
+  presentMechanicalTimeline,
+  type MechanicalCommand,
+  type MechanicalFailureId,
+} from '@/mechanical';
 
 const runControls = ['Run', 'Pause', 'Step', 'Reset'] as const;
 const failureControls: readonly {
   readonly label: string;
-  readonly failureId: ElectricalFailureId;
+  readonly failureId: ElectricalFailureId | MechanicalFailureId;
+  readonly studio: StudioId;
 }[] = [
-  { label: 'Utility loss', failureId: 'utility-unavailable' },
-  { label: 'Generator start fail', failureId: 'generator-failed-to-start' },
-  { label: 'Main breaker fail open', failureId: 'main-breaker-failed-to-open' },
-  { label: 'Generator breaker fail close', failureId: 'generator-breaker-failed-to-close' },
-  { label: 'Control power loss', failureId: 'breaker-control-power-loss' },
-  { label: 'UPS overload', failureId: 'ups-overload' },
+  { label: 'Utility loss', failureId: 'utility-unavailable', studio: 'electrical' },
+  { label: 'Generator start fail', failureId: 'generator-failed-to-start', studio: 'electrical' },
+  {
+    label: 'Main breaker fail open',
+    failureId: 'main-breaker-failed-to-open',
+    studio: 'electrical',
+  },
+  {
+    label: 'Generator breaker fail close',
+    failureId: 'generator-breaker-failed-to-close',
+    studio: 'electrical',
+  },
+  { label: 'Control power loss', failureId: 'breaker-control-power-loss', studio: 'electrical' },
+  { label: 'UPS overload', failureId: 'ups-overload', studio: 'electrical' },
+  { label: 'Pump start fail', failureId: 'pump-failed-to-start', studio: 'mechanical' },
+  { label: 'Pump false running', failureId: 'pump-false-running-indication', studio: 'mechanical' },
+  { label: 'Flow switch fail', failureId: 'flow-switch-failed', studio: 'mechanical' },
+  { label: 'Valve stuck', failureId: 'valve-stuck', studio: 'mechanical' },
+  { label: 'Valve false indication', failureId: 'valve-false-indication', studio: 'mechanical' },
+  { label: 'Chiller enable fail', failureId: 'chiller-failed-to-enable', studio: 'mechanical' },
+  { label: 'Cooling capacity limit', failureId: 'chiller-capacity-limited', studio: 'mechanical' },
+  { label: 'CRAH fan fail', failureId: 'crah-fan-failed', studio: 'mechanical' },
 ];
 
 function simulationTime(timeMs: number): string {
@@ -63,23 +82,23 @@ export function App(): React.JSX.Element {
     setInteractionPreference,
   } = useDisplayPreferences();
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
-  const electricalKernelRef = useRef<ReturnType<typeof createElectricalKernel> | null>(null);
+  const electricalKernelRef = useRef<ReturnType<typeof createFacilityKernel> | null>(null);
   if (electricalKernelRef.current === null) {
-    electricalKernelRef.current = createElectricalKernel();
+    electricalKernelRef.current = createFacilityKernel();
   }
   const electricalKernel = electricalKernelRef.current;
   const [electricalState, setElectricalState] = useState(() => electricalKernel.getState());
   const [lastRejection, setLastRejection] = useState<string | null>(null);
   const commandSequenceRef = useRef(1);
 
-  const submitElectrical = useCallback(
+  const submitCommand = useCallback(
     (command: Readonly<Record<string, unknown>>): void => {
       const sequence = commandSequenceRef.current++;
       const result = electricalKernel.dispatch({
         ...command,
         id: `hmi-command-${sequence}`,
         correlationId: `hmi-session-${sequence}`,
-      } as ElectricalCommand);
+      } as ElectricalCommand | MechanicalCommand);
       setElectricalState(electricalKernel.getState());
       setLastRejection(
         result.rejection === undefined
@@ -92,12 +111,16 @@ export function App(): React.JSX.Element {
 
   const electricalStudio = presentElectricalStudio(electricalState);
   const isElectrical = activeStudio === 'electrical';
-  const studio = isElectrical ? electricalStudio : mockStudios.mechanical;
+  const studio = isElectrical ? electricalStudio : presentMechanicalStudio(electricalState);
   const selectedEquipment = getEquipment(studio, selectedEquipmentId);
-  const activeAlarms = isElectrical ? presentElectricalAlarms(electricalState) : mockAlarms;
-  const timeline = isElectrical ? presentElectricalTimeline(electricalState) : mockTimeline;
-  const relatedAlarmTitle = activeAlarms[0]?.title ?? 'No active electrical alarm';
-  const recentEventTitle = timeline.at(-1)?.title ?? 'No electrical event yet';
+  const activeAlarms = isElectrical
+    ? presentElectricalAlarms(electricalState)
+    : presentMechanicalAlarms(electricalState);
+  const timeline = isElectrical
+    ? presentElectricalTimeline(electricalState)
+    : presentMechanicalTimeline(electricalState);
+  const relatedAlarmTitle = activeAlarms[0]?.title ?? 'No active alarm';
+  const recentEventTitle = timeline.at(-1)?.title ?? 'No event yet';
   const timelineScrollRef = useRef<HTMLOListElement | null>(null);
   const timelineAtLatestRef = useRef(true);
   const resolvedTheme = resolveTheme(
@@ -107,13 +130,13 @@ export function App(): React.JSX.Element {
   );
 
   useSimulationRunner({
-    active: isElectrical && electricalState.clock.status === 'running',
+    active: electricalState.clock.status === 'running',
     speed: electricalState.clock.speed,
-    onAdvance: (durationMs) => submitElectrical({ type: 'clock.advance', durationMs }),
+    onAdvance: (durationMs) => submitCommand({ type: 'clock.advance', durationMs }),
   });
 
   useEffect(() => {
-    if (!isElectrical || !timelineAtLatestRef.current) return;
+    if (!timelineAtLatestRef.current) return;
 
     const timelineRegion = timelineScrollRef.current;
     if (timelineRegion === null) return;
@@ -158,7 +181,7 @@ export function App(): React.JSX.Element {
       timelineRegion.scrollHeight - timelineRegion.scrollTop - timelineRegion.clientHeight <= 2;
   };
 
-  const selectedEquipmentControls = !isElectrical ? undefined : (
+  const electricalEquipmentControls = !isElectrical ? undefined : (
     <div
       className="equipment-command-controls"
       aria-label={`${selectedEquipment.name} electrical controls`}
@@ -169,7 +192,7 @@ export function App(): React.JSX.Element {
             type="button"
             data-primary-target
             onClick={() =>
-              submitElectrical({
+              submitCommand({
                 type: 'breaker.command',
                 breakerId: selectedEquipment.id,
                 action: 'open',
@@ -182,7 +205,7 @@ export function App(): React.JSX.Element {
             type="button"
             data-primary-target
             onClick={() =>
-              submitElectrical({
+              submitCommand({
                 type: 'breaker.command',
                 breakerId: selectedEquipment.id,
                 action: 'close',
@@ -195,7 +218,7 @@ export function App(): React.JSX.Element {
             type="button"
             data-primary-target
             onClick={() =>
-              submitElectrical({
+              submitCommand({
                 type: 'breaker.command',
                 breakerId: selectedEquipment.id,
                 action: 'trip',
@@ -208,7 +231,7 @@ export function App(): React.JSX.Element {
             type="button"
             data-primary-target
             onClick={() =>
-              submitElectrical({
+              submitCommand({
                 type: 'breaker.command',
                 breakerId: selectedEquipment.id,
                 action: 'reset',
@@ -224,21 +247,21 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             data-primary-target
-            onClick={() => submitElectrical({ type: 'generator.command', action: 'start' })}
+            onClick={() => submitCommand({ type: 'generator.command', action: 'start' })}
           >
             Start Generator A
           </button>
           <button
             type="button"
             data-primary-target
-            onClick={() => submitElectrical({ type: 'generator.command', action: 'stop' })}
+            onClick={() => submitCommand({ type: 'generator.command', action: 'stop' })}
           >
             Stop Generator A
           </button>
           <button
             type="button"
             data-primary-target
-            onClick={() => submitElectrical({ type: 'generator.command', action: 'reset' })}
+            onClick={() => submitCommand({ type: 'generator.command', action: 'reset' })}
           >
             Reset Generator A
           </button>
@@ -247,10 +270,126 @@ export function App(): React.JSX.Element {
     </div>
   );
 
+  const mechanicalEquipmentControls = isElectrical ? undefined : (
+    <div
+      className="equipment-command-controls"
+      aria-label={`${selectedEquipment.name} mechanical controls`}
+    >
+      {selectedEquipment.id === 'CHWP-1' && (
+        <>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'pump.command', action: 'start' })}
+          >
+            Start pump
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'pump.command', action: 'stop' })}
+          >
+            Stop pump
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'pump.command', action: 'trip' })}
+          >
+            Trip pump
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'pump.command', action: 'reset' })}
+          >
+            Reset pump
+          </button>
+        </>
+      )}
+      {selectedEquipment.id === 'CHW-VALVE-1' && (
+        <>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'valve.command', action: 'open' })}
+          >
+            Open valve
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'valve.command', action: 'close' })}
+          >
+            Close valve
+          </button>
+        </>
+      )}
+      {selectedEquipment.id === 'CHILLER-1' && (
+        <>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'chiller.command', action: 'enable' })}
+          >
+            Enable chiller
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'chiller.command', action: 'disable' })}
+          >
+            Disable chiller
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'chiller.command', action: 'trip' })}
+          >
+            Trip chiller
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'chiller.command', action: 'reset' })}
+          >
+            Reset chiller
+          </button>
+        </>
+      )}
+      {selectedEquipment.id === 'CRAH-1' && (
+        <>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'crah.command', action: 'start' })}
+          >
+            Start CRAH fan
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'crah.command', action: 'stop' })}
+          >
+            Stop CRAH fan
+          </button>
+          <button
+            type="button"
+            data-primary-target
+            onClick={() => submitCommand({ type: 'crah.command', action: 'reset' })}
+          >
+            Reset CRAH
+          </button>
+        </>
+      )}
+    </div>
+  );
+  const selectedEquipmentControls = electricalEquipmentControls ?? mechanicalEquipmentControls;
+
   return (
     <div
       className="hmi-shell"
-      data-build-marker="phase-3-shared-electrical-kernel"
+      data-build-marker="phase-4-shared-facility-kernel"
       data-motion-mode={motionMode}
       data-interaction-mode={interactionMode}
     >
@@ -277,24 +416,15 @@ export function App(): React.JSX.Element {
           <div className="simulation-state-readout">
             <span>Simulation</span>
             <strong
-              className={isElectrical ? undefined : 'simulation-state-readout__readonly'}
-              aria-label={
-                isElectrical ? 'Electrical kernel simulation status' : 'Read-only mechanical mock'
-              }
+              aria-label="Shared facility kernel simulation status"
               aria-describedby="simulation-status-guidance"
             >
-              {isElectrical
-                ? electricalState.clock.status === 'running'
-                  ? 'Running'
-                  : 'Paused'
-                : 'Paused · read-only'}
+              {electricalState.clock.status === 'running' ? 'Running' : 'Paused'}
             </strong>
             <p id="simulation-status-guidance" className="visually-hidden">
-              {isElectrical
-                ? electricalState.clock.status === 'running'
-                  ? `Advancing shared simulation time in exact ${electricalState.clock.speed}s ticks.`
-                  : `Timers are paused. Run advances time; Step advances exactly ${electricalState.clock.speed}s.`
-                : 'Mechanical state is a read-only Phase 1 mock.'}
+              {electricalState.clock.status === 'running'
+                ? `Advancing shared simulation time in exact ${electricalState.clock.speed}s ticks.`
+                : `Timers are paused. Run advances time; Step advances exactly ${electricalState.clock.speed}s.`}
             </p>
           </div>
           <div>
@@ -305,7 +435,14 @@ export function App(): React.JSX.Element {
           </div>
           <div className="alarm-summary-readout">
             <span>Alarms</span>
-            <strong>{presentElectricalAlarms(electricalState).length} Active</strong>
+            <strong>
+              {
+                (Object.values(electricalState.alarms) as ElectricalAlarmRuntime[]).filter(
+                  (alarm) => alarm.active,
+                ).length
+              }{' '}
+              Active
+            </strong>
           </div>
         </div>
         <div className="hmi-header__display-controls">
@@ -331,21 +468,20 @@ export function App(): React.JSX.Element {
               key={control}
               className="run-control"
               type="button"
-              disabled={!isElectrical}
               data-primary-target
               onClick={() => {
-                if (control === 'Run') submitElectrical({ type: 'clock.start' });
-                if (control === 'Pause') submitElectrical({ type: 'clock.pause' });
+                if (control === 'Run') submitCommand({ type: 'clock.start' });
+                if (control === 'Pause') submitCommand({ type: 'clock.pause' });
                 if (control === 'Step') {
                   if (electricalState.clock.status === 'running') {
-                    submitElectrical({ type: 'clock.pause' });
+                    submitCommand({ type: 'clock.pause' });
                   }
-                  submitElectrical({
+                  submitCommand({
                     type: 'clock.step',
                     durationMs: 1_000 * electricalState.clock.speed,
                   });
                 }
-                if (control === 'Reset') submitElectrical({ type: 'simulation.reset' });
+                if (control === 'Reset') submitCommand({ type: 'simulation.reset' });
               }}
             >
               {control}
@@ -354,11 +490,10 @@ export function App(): React.JSX.Element {
           <button
             className="run-control"
             type="button"
-            disabled={!isElectrical}
             data-primary-target
             aria-label={`Simulation speed ${electricalState.clock.speed}×`}
             onClick={() =>
-              submitElectrical({
+              submitCommand({
                 type: 'clock.set-speed',
                 speed:
                   electricalState.clock.speed === 1 ? 2 : electricalState.clock.speed === 2 ? 4 : 1,
@@ -393,9 +528,7 @@ export function App(): React.JSX.Element {
               </button>
             );
           })}
-          <p className="studio-navigation__note">
-            Electrical: live kernel. Mechanical: read-only mock.
-          </p>
+          <p className="studio-navigation__note">Electrical and Mechanical: shared live kernel.</p>
         </nav>
 
         <main id="workspace" className="hmi-workspace" tabIndex={-1}>
@@ -432,7 +565,7 @@ export function App(): React.JSX.Element {
                   <p className="technical-label">Automation</p>
                   <h2 id="automation-heading">Logic panel</h2>
                 </div>
-                <span className="panel-status">{isElectrical ? 'Live' : 'Read only'}</span>
+                <span className="panel-status">Live</span>
               </div>
               <dl className="compact-data-list">
                 <div>
@@ -441,7 +574,11 @@ export function App(): React.JSX.Element {
                 </div>
                 <div>
                   <dt>Active step</dt>
-                  <dd>{isElectrical ? electricalState.transfer.state : 'Read-only snapshot'}</dd>
+                  <dd>
+                    {isElectrical
+                      ? electricalState.transfer.state
+                      : electricalState.mechanical.controller.state}
+                  </dd>
                 </div>
                 <div>
                   <dt>State</dt>
@@ -482,12 +619,12 @@ export function App(): React.JSX.Element {
                   ))
                 )}
               </ul>
-              {isElectrical && activeAlarms.length > 0 && (
+              {activeAlarms.length > 0 && (
                 <div
                   className="equipment-command-controls"
                   aria-label="Alarm acknowledgement controls"
                 >
-                  {Object.values(electricalState.alarms)
+                  {(Object.values(electricalState.alarms) as ElectricalAlarmRuntime[])
                     .filter((alarm) => alarm.active && !alarm.acknowledged)
                     .map((alarm) => (
                       <button
@@ -495,7 +632,7 @@ export function App(): React.JSX.Element {
                         type="button"
                         data-primary-target
                         onClick={() =>
-                          submitElectrical({ type: 'alarm.acknowledge', alarmId: alarm.id })
+                          submitCommand({ type: 'alarm.acknowledge', alarmId: alarm.id })
                         }
                       >
                         Acknowledge {alarm.title}
@@ -511,7 +648,7 @@ export function App(): React.JSX.Element {
                   <p className="technical-label">Event log</p>
                   <h2 id="timeline-heading">Event timeline</h2>
                 </div>
-                <span className="panel-status">{isElectrical ? 'Live' : 'Mocked'}</span>
+                <span className="panel-status">Live</span>
               </div>
               <ol
                 ref={timelineScrollRef}
@@ -544,33 +681,41 @@ export function App(): React.JSX.Element {
                   <p className="technical-label">Training inputs</p>
                   <h2 id="failure-heading">Failure injection</h2>
                 </div>
-                <span className="panel-status">{isElectrical ? 'Available' : 'Unavailable'}</span>
+                <span className="panel-status">Available</span>
               </div>
               <p className="failure-panel__description">
-                {isElectrical
-                  ? 'Activate or clear a deterministic electrical failure. Mechanical failures remain out of scope until Phase 4.'
-                  : 'Mechanical failure behavior is deliberately inactive until Phase 4.'}
+                Activate or clear a deterministic failure in the active shared-kernel studio.
               </p>
               <div className="failure-controls" aria-label="Failure injection controls">
-                {failureControls.map((control) => (
-                  <button
-                    key={control.failureId}
-                    type="button"
-                    disabled={!isElectrical}
-                    data-primary-target
-                    onClick={() =>
-                      submitElectrical({
-                        type: 'failure.set',
-                        failureId: control.failureId,
-                        active: !electricalState.failures[control.failureId].active,
-                      })
-                    }
-                  >
-                    {electricalState.failures[control.failureId].active
-                      ? `Clear ${control.label}`
-                      : control.label}
-                  </button>
-                ))}
+                {failureControls
+                  .filter((control) => control.studio === activeStudio)
+                  .map((control) => (
+                    <button
+                      key={control.failureId}
+                      type="button"
+                      data-primary-target
+                      onClick={() => {
+                        const active = !electricalState.failures[control.failureId].active;
+                        submitCommand(
+                          control.studio === 'electrical'
+                            ? {
+                                type: 'failure.set',
+                                failureId: control.failureId as ElectricalFailureId,
+                                active,
+                              }
+                            : {
+                                type: 'mechanical.failure.set',
+                                failureId: control.failureId as MechanicalFailureId,
+                                active,
+                              },
+                        );
+                      }}
+                    >
+                      {electricalState.failures[control.failureId].active
+                        ? `Clear ${control.label}`
+                        : control.label}
+                    </button>
+                  ))}
               </div>
             </section>
           </section>

@@ -161,7 +161,7 @@ test('navigates between Electrical and Mechanical Studios', async ({ page }) => 
   );
 });
 
-test('serves the live Phase 3 electrical HMI from the Vite production preview', async ({
+test('serves the live Phase 4 shared-facility HMI from the Vite production preview', async ({
   page,
 }) => {
   await page.goto('/');
@@ -170,9 +170,7 @@ test('serves the live Phase 3 electrical HMI from the Vite production preview', 
   await expect(page.getByTestId('colorway-selector')).toBeVisible();
   await expect(page.getByTestId('appearance-selector')).toBeVisible();
   await expect(page.getByText('Equipment faceplate', { exact: true })).toBeVisible();
-  await expect(
-    page.locator('[data-build-marker="phase-3-shared-electrical-kernel"]'),
-  ).toBeVisible();
+  await expect(page.locator('[data-build-marker="phase-4-shared-facility-kernel"]')).toBeVisible();
 });
 
 test('offers the ten neutral colorways with a separate appearance preference', async ({ page }) => {
@@ -601,7 +599,7 @@ test('captures representative neutral colorways without label overflow', async (
   await page.screenshot({ path: testInfo.outputPath('indigo-command-mechanical.png') });
 });
 
-test('captures selected, energized, alarm-warning, and mocked zero-flow operational views', async ({
+test('captures selected, energized, alarm-warning, and live zero-flow operational views', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -985,9 +983,7 @@ test('drives electrical clock, transfer commands, and reset through the shared k
   page,
 }) => {
   await page.goto('/');
-  await expect(
-    page.locator('[data-build-marker="phase-3-shared-electrical-kernel"]'),
-  ).toBeVisible();
+  await expect(page.locator('[data-build-marker="phase-4-shared-facility-kernel"]')).toBeVisible();
   const time = page.getByTestId('simulation-time');
   await expect(time).toHaveText('00:00:00');
   await page.getByRole('button', { name: 'Step' }).click();
@@ -1085,7 +1081,7 @@ test('retains a six-row, keyboard and touch-scrollable event history without pag
   expect(autoScrolled).toBeLessThanOrEqual(2);
 });
 
-test('activates electrical failures, alarms, and event timeline entries without changing Mechanical Studio behavior', async ({
+test('activates electrical and mechanical shared-kernel commands, alarms, and timeline entries', async ({
   page,
 }) => {
   await page.goto('/');
@@ -1103,7 +1099,68 @@ test('activates electrical failures, alarms, and event timeline entries without 
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
   await page.getByRole('button', { name: /select chiller 1/i }).click();
   await page.getByTestId('inspector-panel').getByRole('tab', { name: 'Commands' }).click();
-  await expect(page.getByTestId('inspector-panel').getByText('Commands unavailable')).toBeVisible();
+  await expect(
+    page.getByTestId('inspector-panel').getByRole('button', { name: 'Enable chiller' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.getByRole('button', { name: 'Pump start fail' }).click();
+  await page.getByRole('button', { name: 'Step' }).click();
+  await page.getByRole('button', { name: /Simulation speed 1/ }).click();
+  for (let count = 0; count < 4; count += 1) {
+    await page.getByRole('button', { name: 'Step' }).click();
+  }
+  await expect(page.getByRole('region', { name: 'Active alarms' })).toContainText(
+    'Chilled-Water Pump 1 failed to start',
+  );
+});
+
+test('activates, clears, and resets valve false indication through the Mechanical Studio HMI', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await page.getByRole('button', { name: /select control valve/i }).click();
+
+  const inspector = page.getByTestId('inspector-panel');
+  const overview = inspector.getByTestId('faceplate-overview');
+  const stateValue = (label: string) =>
+    overview.getByText(label, { exact: true }).locator('xpath=following-sibling::dd');
+  const alarms = page.getByRole('region', { name: 'Active alarms' });
+  const timeline = page.getByRole('region', { name: 'Event timeline' });
+
+  await expect(stateValue('Commanded')).toHaveText('100% open');
+  await expect(stateValue('Physical')).toHaveText('100% open');
+  await expect(stateValue('Indicated')).toHaveText('100% open');
+  await expect(stateValue('Controller observed')).toHaveText('100% open');
+
+  await expect(page.getByRole('button', { name: 'Valve false indication' })).toBeVisible();
+  await page.getByRole('button', { name: 'Valve false indication' }).click();
+
+  await expect(stateValue('Commanded')).toHaveText('100% open');
+  await expect(stateValue('Physical')).toHaveText('100% open');
+  await expect(stateValue('Indicated')).toHaveText('0% open');
+  await expect(stateValue('Controller observed')).toHaveText('100% open');
+  await expect(alarms).toContainText('Valve position disagreement');
+  await expect(timeline).toContainText('Failure activated: valve-false-indication');
+  await expect(timeline).toContainText('Alarm Activated');
+  await expect(timeline).toContainText('Domain Mechanical State');
+
+  await page.getByRole('button', { name: 'Clear Valve false indication' }).click();
+  await expect(stateValue('Indicated')).toHaveText('100% open');
+  await expect(alarms).not.toContainText('Valve position disagreement');
+  await expect(timeline).toContainText('Failure Cleared');
+  await expect(timeline).toContainText('Alarm Cleared');
+
+  await page.getByRole('button', { name: 'Valve false indication' }).click();
+  await expect(alarms).toContainText('Valve position disagreement');
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+
+  await expect(page.getByRole('button', { name: 'Valve false indication' })).toBeVisible();
+  await expect(stateValue('Commanded')).toHaveText('100% open');
+  await expect(stateValue('Physical')).toHaveText('100% open');
+  await expect(stateValue('Indicated')).toHaveText('100% open');
+  await expect(stateValue('Controller observed')).toHaveText('100% open');
+  await expect(alarms).not.toContainText('Valve position disagreement');
 });
 
 test('renders fixed engineering symbols for every electrical and mechanical device', async ({
@@ -1196,20 +1253,26 @@ test('renders state-derived electrical motion without crossing an open breaker',
   await expect(transformerBus.locator('.connection__motion')).toHaveCount(0);
 });
 
-test('keeps current mocked zero-flow piping static and distinguishes it from electrical motion', async ({
+test('renders shared-kernel mechanical flow after the deterministic restart sequence', async ({
   page,
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
 
+  await page.getByRole('button', { name: 'Step' }).click();
+  await page.getByRole('button', { name: /Simulation speed 1/ }).click();
+  for (let count = 0; count < 6; count += 1) {
+    await page.getByRole('button', { name: 'Step' }).click();
+  }
+
   const fluidConnections = page.locator('[data-medium="fluid"]');
   await expect(fluidConnections).toHaveCount(6);
   await expect(
     fluidConnections.evaluateAll((connections) =>
-      connections.every((connection) => connection.dataset.motionState === 'inactive'),
+      connections.every((connection) => connection.dataset.motionState === 'static'),
     ),
   ).resolves.toBe(true);
-  await expect(page.locator('[data-medium="fluid"] .connection__motion')).toHaveCount(0);
+  await expect(page.locator('[data-medium="fluid"] .connection__motion')).toHaveCount(6);
   await expect(
     page.getByText('Moving markers show an energized path or confirmed flow'),
   ).toBeVisible();

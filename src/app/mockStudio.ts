@@ -34,7 +34,7 @@ export interface DiagramConnection {
   readonly id: string;
   readonly from: string;
   readonly to: string;
-  /** Presentation-only state. It is supplied by the live Phase 3 snapshot or a read-only fixture. */
+  /** Presentation-only state supplied by a live shared-kernel snapshot or a static fixture. */
   readonly display: {
     readonly medium: 'electrical' | 'fluid' | 'control';
     readonly state: 'energized' | 'flowing' | 'inactive' | 'bad-data';

@@ -1,5 +1,65 @@
 # Handoff State
 
+## Phase 4 — Accepted and closed
+
+### Completed deliverables
+
+- Connected the fixed Mechanical Studio to the authoritative Phase 2 shared simulation runtime without creating a second mechanical kernel. React submits typed commands and renders immutable shared-kernel projections only.
+- Added headless, deterministic Pump 1, Control Valve, Chiller 1, CRAH 1, headers, Mechanical Distribution dependency, boolean-gated fixed-train solver, mechanical restart controller, shared failures, alarms, replay, checksums, and oscillation reporting.
+- Implemented Pump 1 states `STOPPED`, `START_REQUESTED`, `STARTING`, `RUNNING`, `FAILED_TO_START`, `TRIPPED`, and `UNAVAILABLE`; valve commanded/physical/indicated/controller-observed position; chiller availability and capacity states; and CRAH airflow/cooling states.
+- Added deterministic mechanical restoration: `WAITING_FOR_POWER` → `VALIDATING_RESTORATION` → `STARTING_PUMP` → `WAITING_FOR_FLOW` → `ENABLING_CHILLER` → `WAITING_FOR_CHILLER` → `STARTING_CRAH` → `COMPLETE`.
+- Preserved the accepted Phase 3 Electrical Studio and Phase 1 SCADA shell, themes, accessibility, responsive layouts, IndexedDB preferences, offline operation, and six-row scrollable event timeline.
+- Resolved the final valve indication-mismatch acceptance gap: the Mechanical Studio exposes `valve-false-indication`; activation/clearing use `mechanical.failure.set`, retain commanded/physical/controller-observed behavior, drive the existing `valve-position-disagreement` alarm, and produce shared immutable failure, alarm, and mechanical-state evidence.
+
+### Shared-kernel architecture
+
+- `src/simulation` remains the only owner of simulation time, scheduler, command results, immutable events, failures, alarms, snapshots, reset, replay, checksums, stabilization, and oscillation protection.
+- `src/electrical/kernel.ts` hosts the single combined facility adapter and delegates mechanical definitions, handlers, solver passes, restart decisions, alarm predicates, and presentation adapters to `src/mechanical`.
+- `src/app` renders read-only projections and dispatches typed electrical or mechanical commands. It does not mutate equipment runtime state.
+
+### Engineering assumptions and fixed solver
+
+- Flow is a deterministic boolean-gated `45 L/s` fixed value, not a hydraulic calculation; it is reported only with confirmed pump flow and an open valid valve path.
+- Pump start / failed-start timeout / flow confirmation: 2 s / 6 s / 1 s. Valve motion: 1 s. Chiller start / failed-enable timeout: 5 s / 12 s. CRAH fan start: 1 s. Restoration validation / timeout: 2 s / 30 s.
+- Fixed normal delivered cooling is the conservative 800 kW minimum of the 900 kW chiller and 800 kW CRAH; a capacity-limited failure derates it to 400 kW.
+
+### Failures, alarms, determinism, and replay evidence
+
+- Shared failure variants cover pump failed start/trip/feed loss/false-running indication, flow-switch loss, valve failed open/closed/stuck/false indication, chiller failed enable/trip/capacity limitation, CRAH fan failure, mechanical control-power loss, and restart timeout.
+- Alarm predicates cover power loss, pump and flow failures, valve failure and position disagreement, chiller failures, capacity limitation, CRAH airflow/cooling, and restart timeout; they activate, acknowledge, and clear through immutable shared events.
+- Mechanical regression tests prove deterministic nominal outputs, failed restart replay, valve false-indication activation/clear/reset/replay, matching event order and checksum, and shared-kernel oscillation detection.
+
+### Security remediation
+
+- `package-lock.json` was updated without adding direct dependencies or using `--force`: `fast-uri` 3.1.5, `js-yaml` 4.3.1, and `nanoid` 3.3.18.
+- Final `npm.cmd audit` result: PASS, 0 vulnerabilities.
+
+### Commands actually run and final results
+
+- `npm.cmd run typecheck` — PASS.
+- `npm.cmd run lint` — PASS.
+- `npm.cmd run format:check` — PASS.
+- `npm.cmd run test` — PASS: 64 Vitest tests, 2 asset tests, and 5 packaged-server tests.
+- `npm.cmd run build` — PASS.
+- `npm.cmd run test:e2e` — PASS: 41 Playwright tests.
+- `npm.cmd run package` — PASS.
+- `npm.cmd audit` — PASS: 0 vulnerabilities.
+- `python -m unittest discover -s tests/server -v` — PASS: 5 tests.
+
+### Portable package
+
+- `release/critical-facilities-lab-mvp-0.1.zip`
+- Full path: `C:\Users\helgh\Documents\AI - Training Simulator\CODEX - Project EMMA\critical-facilities-lab-codex-mvp01\critical-facilities-lab\release\critical-facilities-lab-mvp-0.1.zip`
+
+### Known limitations
+
+- The model intentionally omits pump curves, hydraulic balancing, pipe friction, refrigerant thermodynamics, water chemistry, CFD, room/rack temperatures, and thermal modelling.
+- Phase 5 integrated scenario orchestration, procedures, assessment, cloud/backend functionality, multiplayer, and topology editing remain out of scope.
+
+### Next approved phase
+
+Phase 5 — Integrated Scenario.
+
 ## Phase 3 — Accepted and closed
 
 ### Completed deliverables

@@ -187,7 +187,7 @@ export function EquipmentFaceplate({
                 <dl className="faceplate-data-grid">
                   <div>
                     <dt>Commanded</dt>
-                    <dd>{equipment.commandedState ?? 'Read-only mock'}</dd>
+                    <dd>{equipment.commandedState ?? 'Not applicable'}</dd>
                   </div>
                   <div>
                     <dt>Physical</dt>
@@ -295,11 +295,11 @@ export function EquipmentFaceplate({
             >
               {commands === undefined ? (
                 <p className="commands-unavailable">
-                  Commands unavailable: Mechanical Studio remains read-only until Phase 4.
+                  No supported controls are available for this fixed passive component.
                 </p>
               ) : (
                 <>
-                  <h3>Electrical commands</h3>
+                  <h3>Equipment commands</h3>
                   {commands}
                   {commandStatus === null || commandStatus === undefined ? null : (
                     <p className="commands-unavailable" role="status">

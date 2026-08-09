@@ -5,18 +5,18 @@ operations. Phase 0 supplies its strict TypeScript/React/Vite foundation, local 
 adapters, offline production shell, portable packaging, and verification tooling.
 
 Phase 1 provides the accepted fixed-diagram SCADA shell, local UI preferences, themes, and offline
-support. The Mechanical Studio remains a read-only mock until Phase 4.
+support.
 
 Phase 2 adds a headless deterministic kernel under `src/simulation`. Phase 3 adds the specialized,
 React-free electrical domain under `src/electrical` and connects the Electrical Studio to its
 immutable state snapshots. Electrical commands, breakers, generator transfer, UPS battery behavior,
-alarms, failures, replay, and checksums are implemented; Mechanical operating behavior remains out
-of scope until Phase 4.
+alarms, failures, replay, and checksums are implemented.
 
-The Phase 3 HMI uses the same fixed SVG diagrams on tablet and desktop. Electrical path markers are
-a restrained presentation of existing energized-segment state; the current Mechanical mock reports
-0 L/s and intentionally shows no fluid motion until an approved Phase 4 flow snapshot exists.
-Motion and interaction-density preferences remain local and offline.
+Phase 4 adds the fixed chilled-water domain under `src/mechanical` to that same shared runtime. Pump,
+valve, chiller, CRAH, flow/cooling solver, restart automation, mechanical alarms/failures, replay,
+and live Mechanical Studio controls are implemented without thermal or rack modelling. The same fixed
+SVG diagrams are used on tablet and desktop; motion and interaction-density preferences remain local
+and offline.
 
 ## Prerequisites
 
@@ -64,6 +64,9 @@ that the page reloads while the browser context is offline.
 
 - [`docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md`](docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md) —
   Phase 3 electrical behavior, values, and boundaries.
+
+- [`docs/PHASE_4_MECHANICAL_STUDIO_LOGIC.md`](docs/PHASE_4_MECHANICAL_STUDIO_LOGIC.md)
+  — Phase 4 mechanical behavior, assumptions, and shared-kernel boundary.
 
 - [`CURRENT_TASK.md`](CURRENT_TASK.md) — active authorized phase.
 - [`docs/PHASE_0_FOUNDATION.md`](docs/PHASE_0_FOUNDATION.md) — Phase 0 boundaries.

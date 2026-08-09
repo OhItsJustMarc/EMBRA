@@ -117,7 +117,7 @@ function readings(state: ElectricalRuntimeState, equipmentId: string): MockEquip
         label: 'Electrical availability',
         value: state.derived.mechanicalDistributionEnergized ? 'Energized' : 'De-energized',
       },
-      { label: 'Mechanical behavior', value: 'Phase 4 mock' },
+      { label: 'Mechanical behavior', value: 'Shared-kernel Phase 4 domain' },
     ];
   }
   return [
@@ -217,8 +217,7 @@ export function presentElectricalStudio(state: ElectricalRuntimeState): MockStud
     id: 'electrical',
     name: 'Electrical Studio',
     eyebrow: 'Live deterministic one-line',
-    description:
-      'Phase 3 electrical runtime snapshot. Mechanical behavior remains mocked until Phase 4.',
+    description: 'Phase 3 electrical snapshot in the shared facility kernel.',
     initialEquipmentId: 'UTILITY-A',
     equipment: [
       equipment(
@@ -299,8 +298,8 @@ export function presentElectricalStudio(state: ElectricalRuntimeState): MockStud
         'Mechanical Distribution',
         'Mechanical distribution electrical load',
         titleCase(state.mechanicalDistribution.physicalState),
-        'Electrical feed only',
-        'Electrical dependency · evaluated',
+        'Electrical feed to Mechanical Studio',
+        'Shared facility dependency · evaluated',
       ),
     ],
     connections: [

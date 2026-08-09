@@ -663,11 +663,7 @@ export function createSimulationKernel(
           : { accepted: true, evidence: [] };
       case 'domain.command': {
         const adapter = domainAdapter;
-        if (
-          adapter === undefined ||
-          !adapter.isCommand(command) ||
-          command.domainId !== adapter.id
-        ) {
+        if (adapter === undefined || !adapter.isCommand(command)) {
           return {
             accepted: false,
             evidence: [],

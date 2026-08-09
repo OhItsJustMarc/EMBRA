@@ -98,10 +98,10 @@ async function verifyStagingDirectory() {
       .filter((assetPath) => assetPath.endsWith('.js'))
       .map((assetPath) => readFile(resolve(portableDirectory, 'www', assetPath))),
   );
-  const hmiMarker = 'phase-3-shared-electrical-kernel';
+  const hmiMarker = 'phase-4-shared-facility-kernel';
   if (!Buffer.concat(applicationAssets).toString('utf8').includes(hmiMarker)) {
     throw new Error(
-      'Portable package application assets do not contain the current Phase 3 electrical HMI marker.',
+      'Portable package application assets do not contain the current Phase 4 shared-facility HMI marker.',
     );
   }
 }

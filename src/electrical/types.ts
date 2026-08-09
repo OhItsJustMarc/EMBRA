@@ -5,6 +5,11 @@ import type {
   SimulationKernel,
   SimulationSnapshot,
 } from '@/simulation';
+import type {
+  MechanicalCommand,
+  MechanicalDomainState,
+  MechanicalFailureId,
+} from '@/mechanical/types';
 
 /** React-free electrical contracts projected from the shared Phase 2 runtime. */
 export type ElectricalEquipmentId =
@@ -160,6 +165,8 @@ export interface ElectricalDomainState {
   readonly transfer: TransferRuntime;
   readonly parallelCloseAttempted: boolean;
   readonly derived: ElectricalDerivedState;
+  /** Phase 4 fixed chilled-water domain hosted by this same shared-runtime adapter. */
+  readonly mechanical: MechanicalDomainState;
 }
 
 export interface ElectricalRuntimeState extends ElectricalDomainState {
@@ -169,7 +176,9 @@ export interface ElectricalRuntimeState extends ElectricalDomainState {
     readonly currentTimeMs: number;
     readonly speed: number;
   };
-  readonly failures: Readonly<Record<ElectricalFailureId, ElectricalFailureRuntime>>;
+  readonly failures: Readonly<
+    Record<ElectricalFailureId | MechanicalFailureId, ElectricalFailureRuntime>
+  >;
   readonly alarms: Readonly<Record<string, ElectricalAlarmRuntime>>;
   readonly events: readonly DomainEvent[];
   readonly commandLog: readonly SimulationCommand[];
@@ -222,7 +231,8 @@ export type ElectricalCommand =
   | ElectricalUpsCommand
   | ElectricalFailureCommand
   | ElectricalAlarmAcknowledgeCommand
-  | ElectricalResetCommand;
+  | ElectricalResetCommand
+  | MechanicalCommand;
 
 export type ElectricalEvent = DomainEvent;
 export type ElectricalCommandResult = CommandResult;
