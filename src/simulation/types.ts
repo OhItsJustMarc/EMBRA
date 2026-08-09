@@ -344,6 +344,8 @@ export interface CommandRejection {
 export interface DomainEventDraft {
   readonly type: `domain.${string}`;
   readonly data?: Readonly<Record<string, JsonValue>>;
+  /** Allows a domain controller to preserve an originating scenario correlation. */
+  readonly correlationId?: string;
 }
 
 export interface DomainScheduleDraft {

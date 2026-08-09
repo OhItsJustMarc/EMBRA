@@ -161,7 +161,7 @@ test('navigates between Electrical and Mechanical Studios', async ({ page }) => 
   );
 });
 
-test('serves the live Phase 4 shared-facility HMI from the Vite production preview', async ({
+test('serves the live Phase 5 integrated-scenario HMI from the Vite production preview', async ({
   page,
 }) => {
   await page.goto('/');
@@ -170,7 +170,7 @@ test('serves the live Phase 4 shared-facility HMI from the Vite production previ
   await expect(page.getByTestId('colorway-selector')).toBeVisible();
   await expect(page.getByTestId('appearance-selector')).toBeVisible();
   await expect(page.getByText('Equipment faceplate', { exact: true })).toBeVisible();
-  await expect(page.locator('[data-build-marker="phase-4-shared-facility-kernel"]')).toBeVisible();
+  await expect(page.locator('[data-build-marker="phase-5-integrated-scenario"]')).toBeVisible();
 });
 
 test('offers the ten neutral colorways with a separate appearance preference', async ({ page }) => {
@@ -983,7 +983,7 @@ test('drives electrical clock, transfer commands, and reset through the shared k
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('[data-build-marker="phase-4-shared-facility-kernel"]')).toBeVisible();
+  await expect(page.locator('[data-build-marker="phase-5-integrated-scenario"]')).toBeVisible();
   const time = page.getByTestId('simulation-time');
   await expect(time).toHaveText('00:00:00');
   await page.getByRole('button', { name: 'Step' }).click();
@@ -1733,4 +1733,76 @@ test('clears stale service-worker caches and reloads the current production shel
 
   await expect(page.getByTestId('header-studio')).toHaveText('Electrical Studio');
   await expect(page.locator('.simulation-state-readout strong')).toHaveText('Paused');
+});
+
+test('runs the Integrated Utility Failure scenario through both shared-kernel studios', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const scenario = page.getByRole('region', { name: 'Integrated Utility Failure' });
+  await expect(scenario).toBeVisible();
+  await expect(scenario.getByRole('button', { name: 'Start scenario' })).toBeEnabled();
+  await scenario.getByRole('button', { name: 'Start scenario' }).click();
+  await expect(page.getByTestId('scenario-state')).toHaveText('Electrical Transfer');
+  await expect(page.getByTestId('scenario-active-step')).toContainText('Utility A failure');
+
+  await page.getByRole('button', { name: /simulation speed 1/i }).click();
+  await page.getByRole('button', { name: /simulation speed 2/i }).click();
+  for (let index = 0; index < 9; index += 1) {
+    await page.getByRole('button', { name: 'Step', exact: true }).click();
+  }
+
+  await expect(page.getByTestId('scenario-state')).toHaveText('Complete');
+  await expect(page.getByTestId('scenario-critical-interruption')).toHaveText('0 ms');
+  await expect(scenario.getByText('Emergency Operation Stable')).toBeVisible();
+  await expect(scenario.locator('[data-complete="true"]')).toHaveCount(9);
+  await expect(page.getByTestId('timeline-scroll-region')).toContainText(
+    'Domain Scenario Milestone Completed',
+  );
+
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await expect(page.getByTestId('header-studio')).toHaveText('Mechanical Studio');
+  await page.getByRole('button', { name: /select chilled-water pump 1/i }).click();
+  await expect(page.getByTestId('inspector-panel')).toContainText('RUNNING');
+  await expect(page.getByTestId('timeline-scroll-region')).toContainText(
+    'Mechanical restart: STARTING_PUMP',
+  );
+});
+
+test('shows scenario failure, reset, keyboard focus, and compact layout without changing independent controls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await page.getByRole('button', { name: 'Pump start fail' }).click();
+  const scenario = page.getByRole('region', { name: 'Integrated Utility Failure' });
+  await scenario.getByRole('button', { name: 'Start scenario' }).click();
+  await page.getByRole('button', { name: /simulation speed 1/i }).click();
+  await page.getByRole('button', { name: /simulation speed 2/i }).click();
+  for (let index = 0; index < 9; index += 1) {
+    await page.getByRole('button', { name: 'Step', exact: true }).click();
+  }
+
+  await expect(page.getByTestId('scenario-state')).toHaveText('Failed');
+  await expect(page.getByTestId('scenario-blocking-reason')).toContainText('Pump');
+  await expect(page.getByTestId('timeline-scroll-region')).toContainText(
+    'Integrated scenario failed',
+  );
+  await scenario.getByRole('button', { name: 'Reset scenario' }).focus();
+  await expect(scenario.getByRole('button', { name: 'Reset scenario' })).toHaveCSS(
+    'outline-style',
+    'solid',
+  );
+  const target = await scenario
+    .getByRole('button', { name: 'Reset scenario' })
+    .evaluate((button) => button.getBoundingClientRect());
+  expect(target.width).toBeGreaterThanOrEqual(44);
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  await scenario.getByRole('button', { name: 'Reset scenario' }).click();
+  await expect(page.getByTestId('scenario-state')).toHaveText('Idle');
+  await expect(page.getByTestId('scenario-blocking-reason')).toHaveText('None');
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).resolves.toBe(true);
 });

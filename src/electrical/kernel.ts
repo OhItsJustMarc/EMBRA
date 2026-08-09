@@ -39,6 +39,14 @@ import {
   type SimulationCommand,
   type SimulationDefinitions,
 } from '@/simulation';
+import {
+  createInitialScenarioState,
+  handleScenarioCommand,
+  scenarioDomainId,
+  scenarioStateEvent,
+  stabilizeScenarioDomain,
+  validateScenarioCommand,
+} from '@/scenario';
 
 const electricalDefinitionId = 'mvp-0.1-electrical-a' as const;
 const domainId = 'facility';
@@ -92,6 +100,7 @@ function initialDomainState(): ElectricalDomainState {
     transfer: { state: 'NORMAL' as TransferState },
     parallelCloseAttempted: false,
     mechanical: createInitialMechanicalState(),
+    scenario: createInitialScenarioState(),
   };
   const state = { ...base, derived: {} as ElectricalDomainState['derived'] };
   return { ...state, derived: solveElectricalTopology(state, inactiveFailures()) };
@@ -1179,8 +1188,14 @@ const electricalAdapter: DomainAdapter = {
   initialState: initialDomainState() as unknown as JsonValue,
   isCommand: (command): command is DomainCommand =>
     command.type === 'domain.command' &&
-    (command.domainId === electricalDomainId || command.domainId === mechanicalDomainId),
+    (command.domainId === electricalDomainId ||
+      command.domainId === mechanicalDomainId ||
+      command.domainId === scenarioDomainId),
   validateCommand: (command, runtime) => {
+    if (command.domainId === scenarioDomainId) {
+      const state = domainState(runtime);
+      return validateScenarioCommand(command, state.scenario, runtime);
+    }
     if (command.domainId === mechanicalDomainId) {
       const state = domainState(runtime);
       return validateMechanicalCommand(
@@ -1193,6 +1208,10 @@ const electricalAdapter: DomainAdapter = {
     return commandValidation(command, runtime);
   },
   handleCommand: (command, runtime) => {
+    if (command.domainId === scenarioDomainId) {
+      const state = domainState(runtime);
+      return handleScenarioCommand(command, state.scenario, runtime.clock.currentTimeMs);
+    }
     if (command.domainId === mechanicalDomainId) {
       const state = domainState(runtime);
       return handleMechanicalCommand(
@@ -1206,6 +1225,15 @@ const electricalAdapter: DomainAdapter = {
     return handleDomainCommand(command, runtime);
   },
   reduceEvent: (runtime, event) => {
+    if (event.type === scenarioStateEvent) {
+      const value = event.data.state;
+      if (value === null || typeof value !== 'object' || Array.isArray(value))
+        throw new Error('Scenario state event is invalid.');
+      return {
+        ...runtime,
+        domain: { ...domainState(runtime), scenario: value as JsonValue } as unknown as JsonValue,
+      };
+    }
     if (event.type === mechanicalStateEvent) {
       const value = event.data.state;
       if (value === null || typeof value !== 'object' || Array.isArray(value))
@@ -1217,7 +1245,8 @@ const electricalAdapter: DomainAdapter = {
     }
     if (event.type !== stateEvent) {
       return event.type.startsWith('domain.electrical.') ||
-        event.type.startsWith('domain.mechanical.')
+        event.type.startsWith('domain.mechanical.') ||
+        event.type.startsWith('domain.scenario.')
         ? runtime
         : undefined;
     }
@@ -1231,13 +1260,31 @@ const electricalAdapter: DomainAdapter = {
     const electricalActions = stabilizeDomain(runtime);
     if (electricalActions.length > 0) return electricalActions;
     const state = domainState(runtime);
-    return stabilizeMechanicalDomain(
+    // A scenario start is followed immediately by its existing typed utility-loss command.
+    // Keep the Phase 4 restart controller at its reset baseline during that atomic facade path.
+    if (
+      state.scenario.state === 'ELECTRICAL_TRANSFER' &&
+      state.derived.utilityAvailable &&
+      !(runtime.failures['utility-unavailable']?.active ?? false)
+    )
+      return stabilizeScenarioDomain(state, state.scenario, runtime.clock.currentTimeMs);
+    const mechanicalActions = stabilizeMechanicalDomain(
       state.mechanical,
       state.derived.mechanicalDistributionEnergized,
       mechanicalFailures(runtime),
       runtime.clock.currentTimeMs,
-      runtime.events.at(-1)?.correlationId ?? `mechanical-${runtime.clock.currentTimeMs}`,
+      state.transfer.correlationId ??
+        state.scenario.correlationId ??
+        runtime.events.at(-1)?.correlationId ??
+        `mechanical-${runtime.clock.currentTimeMs}`,
     );
+    if (mechanicalActions.length > 0) return mechanicalActions;
+    const scenarioActions = stabilizeScenarioDomain(
+      state,
+      state.scenario,
+      runtime.clock.currentTimeMs,
+    );
+    return scenarioActions;
   },
   stabilizationSignature: (runtime) => JSON.stringify(runtime.domain),
   alarmConditions: (runtime) => ({
@@ -1341,6 +1388,14 @@ function mapCommand(command: ElectricalCommand): SimulationCommand {
           type: 'failure.clear',
           failureId: command.failureId,
         };
+  if (command.type === 'scenario.command')
+    return {
+      id: command.id,
+      correlationId: command.correlationId,
+      type: 'domain.command',
+      domainId: scenarioDomainId,
+      action: command.action,
+    };
   if (command.type === 'breaker.command')
     return domainCommand(
       command.id,
@@ -1409,7 +1464,30 @@ export function createFacilityKernel(): ElectricalKernel {
   return {
     sharedKernel,
     getState: () => project(sharedKernel.getState()),
-    dispatch: (command) => sharedKernel.dispatch(mapCommand(command)),
+    dispatch: (command) => {
+      const result = sharedKernel.dispatch(mapCommand(command));
+      if (command.type !== 'scenario.command' || command.action !== 'start' || !result.accepted)
+        return result;
+
+      // The scenario is a controller on the shared runtime. Its initiating utility failure is
+      // still the existing typed shared-failure command, recorded independently for replay.
+      const utilityFailure = sharedKernel.dispatch({
+        id: `${command.id}:utility-failure`,
+        correlationId: command.correlationId ?? command.id,
+        type: 'failure.activate',
+        failureId: 'utility-unavailable',
+      });
+      return {
+        accepted: utilityFailure.accepted,
+        commandId: command.id,
+        events: [...result.events, ...utilityFailure.events],
+        evidence: [...result.evidence, ...utilityFailure.evidence],
+        ...(utilityFailure.rejection === undefined ? {} : { rejection: utilityFailure.rejection }),
+        ...(utilityFailure.stabilization === undefined
+          ? { stabilization: result.stabilization }
+          : { stabilization: utilityFailure.stabilization }),
+      };
+    },
     createSnapshot: () => sharedKernel.createSnapshot(),
     restoreSnapshot: (snapshot, commandId) => sharedKernel.restoreSnapshot(snapshot, commandId),
     reset: (commandId) => sharedKernel.reset(commandId),

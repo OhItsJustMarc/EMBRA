@@ -902,7 +902,9 @@ export function stabilizeMechanicalDomain(
       correlationId,
     );
   if (electricalPowerAvailable && state.controller.state === 'WAITING_FOR_POWER') {
-    const restartCorrelation = `mechanical-restart-${now}`;
+    // Phase 5 supplies its scenario correlation through the existing shared-kernel
+    // adapter. Standalone Phase 4 operation keeps its prior fallback correlation.
+    const restartCorrelation = fallbackCorrelationId;
     const dueAtMs = now + mechanicalEngineering.restartValidationMs;
     const validating = transitionController(
       state,

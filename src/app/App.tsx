@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { EquipmentFaceplate } from '@/app/components/EquipmentFaceplate';
 import { DisplayPreferences } from '@/app/components/DisplayPreferences';
 import { EmmaBrand } from '@/app/components/EmmaBrand';
+import { ScenarioPanel } from '@/app/components/ScenarioPanel';
 import { StudioDiagram } from '@/app/components/StudioDiagram';
 import { ThemeSelector } from '@/app/components/ThemeSelector';
 import { useDisplayPreferences } from '@/app/displayPreferences';
@@ -30,6 +31,7 @@ import {
   type MechanicalCommand,
   type MechanicalFailureId,
 } from '@/mechanical';
+import { createScenarioExport } from '@/scenario';
 
 const runControls = ['Run', 'Pause', 'Step', 'Reset'] as const;
 const failureControls: readonly {
@@ -179,6 +181,17 @@ export function App(): React.JSX.Element {
     timelineRegion.scrollTop += movement;
     timelineAtLatestRef.current =
       timelineRegion.scrollHeight - timelineRegion.scrollTop - timelineRegion.clientHeight <= 2;
+  };
+
+  const exportScenarioLog = (): void => {
+    const exportRecord = createScenarioExport(electricalState, electricalKernel.checksum());
+    const blob = new Blob([JSON.stringify(exportRecord, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'critical-facilities-lab-integrated-utility-failure.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
   };
 
   const electricalEquipmentControls = !isElectrical ? undefined : (
@@ -389,7 +402,7 @@ export function App(): React.JSX.Element {
   return (
     <div
       className="hmi-shell"
-      data-build-marker="phase-4-shared-facility-kernel"
+      data-build-marker="phase-5-integrated-scenario"
       data-motion-mode={motionMode}
       data-interaction-mode={interactionMode}
     >
@@ -559,6 +572,14 @@ export function App(): React.JSX.Element {
           </div>
 
           <section className="workspace-panels" aria-label="Operations panels">
+            <ScenarioPanel
+              scenario={electricalState.scenario}
+              currentTimeMs={electricalState.clock.currentTimeMs}
+              onStart={() => submitCommand({ type: 'scenario.command', action: 'start' })}
+              onAbort={() => submitCommand({ type: 'scenario.command', action: 'abort' })}
+              onReset={() => submitCommand({ type: 'simulation.reset' })}
+              onExport={exportScenarioLog}
+            />
             <section className="operations-panel" aria-labelledby="automation-heading">
               <div className="panel-heading">
                 <div>

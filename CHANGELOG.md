@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.0-phase5 — 2026-08-09
+
+### Added
+
+- Integrated Utility Failure scenario hosted by the existing Phase 2 shared runtime, with nine cross-domain milestones, a simulation-time watchdog, terminal failure evidence, shared correlation tracing, deterministic reset/replay/checksum behavior, and JSON scenario/event-log export.
+- Compact scenario HMI controls and status projection for start, abort, reset, milestones, blocking reason, result, and timing while preserving the accepted SCADA shell, themes, responsive layouts, accessibility, and six-row event timeline.
+- Headless and browser regression coverage for nominal completion, Critical Load continuity, electrical-to-mechanical restoration order, integrated failure paths, stale-work reset, replay/checksum determinism, timeline evidence, responsive layout, touch targets, focus, and offline production reload.
+
+### Changed
+
+- Extended the single facility adapter to host scenario state and shared-correlation events; Electrical Studio and Mechanical Studio retain their accepted Phase 3 and Phase 4 domain behavior.
+- Updated portable-package validation to require the Phase 5 integrated-scenario HMI marker.
+
+### Verified
+
+- Final Phase 5 gate passed: 77 Vitest tests, 2 asset tests, 5 packaged-server tests, 5 Python static-server tests, and 43 Playwright tests; typecheck, lint, formatting, production build, portable packaging, and offline reload passed.
+- `npm.cmd audit` reports 0 vulnerabilities. The portable archive is `release/critical-facilities-lab-mvp-0.1.zip`.
+
 ## 0.1.0-phase4 — 2026-08-09
 
 ### Added

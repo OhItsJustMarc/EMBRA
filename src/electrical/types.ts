@@ -10,6 +10,7 @@ import type {
   MechanicalDomainState,
   MechanicalFailureId,
 } from '@/mechanical/types';
+import type { ScenarioCommand, ScenarioRuntimeState } from '@/scenario/types';
 
 /** React-free electrical contracts projected from the shared Phase 2 runtime. */
 export type ElectricalEquipmentId =
@@ -167,6 +168,8 @@ export interface ElectricalDomainState {
   readonly derived: ElectricalDerivedState;
   /** Phase 4 fixed chilled-water domain hosted by this same shared-runtime adapter. */
   readonly mechanical: MechanicalDomainState;
+  /** Phase 5 observer/controller state hosted by the same shared-runtime adapter. */
+  readonly scenario: ScenarioRuntimeState;
 }
 
 export interface ElectricalRuntimeState extends ElectricalDomainState {
@@ -232,7 +235,8 @@ export type ElectricalCommand =
   | ElectricalFailureCommand
   | ElectricalAlarmAcknowledgeCommand
   | ElectricalResetCommand
-  | MechanicalCommand;
+  | MechanicalCommand
+  | ScenarioCommand;
 
 export type ElectricalEvent = DomainEvent;
 export type ElectricalCommandResult = CommandResult;

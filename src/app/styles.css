@@ -2528,6 +2528,92 @@ a:focus-visible,
   grid-template-columns: minmax(0, 1fr) 3.25rem;
 }
 
+/* Phase 5 keeps scenario status in the established operations-panel system. */
+.scenario-panel {
+  min-inline-size: 0;
+}
+
+.scenario-panel__description {
+  margin: 0.1rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.scenario-panel button:focus {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.scenario-panel__readouts {
+  margin-block: 0.65rem;
+}
+
+.scenario-milestones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin: 0 0 0.7rem;
+  padding: 0;
+  list-style: none;
+}
+
+.scenario-milestones li {
+  display: grid;
+  grid-template-columns: 1.45rem minmax(0, 1fr);
+  gap: 0.35rem;
+  align-items: start;
+  min-inline-size: 0;
+  padding: 0.42rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.scenario-milestones li[data-complete='true'] {
+  border-color: var(--state-running);
+  background: color-mix(in srgb, var(--state-running) 11%, var(--surface-2));
+}
+
+.scenario-milestones li > span {
+  display: grid;
+  place-items: center;
+  min-block-size: 1.45rem;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.scenario-milestones li[data-complete='true'] > span {
+  background: var(--state-running);
+  color: var(--canvas);
+}
+
+.scenario-milestones strong,
+.scenario-milestones p {
+  overflow-wrap: anywhere;
+}
+
+.scenario-milestones strong {
+  display: block;
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+
+.scenario-milestones p {
+  margin: 0.15rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.64rem;
+  line-height: 1.25;
+}
+
+@media (max-width: 850px) {
+  .scenario-milestones {
+    grid-template-columns: 1fr;
+  }
+}
+
 .equipment-faceplate.is-collapsed {
   display: block;
   align-self: start;

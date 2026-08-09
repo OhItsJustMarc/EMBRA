@@ -326,6 +326,10 @@ function eventTitle(event: MechanicalEvent): string {
   if (event.type === 'domain.mechanical.chiller.transitioned')
     return `Chiller: ${String(event.data.to)}`;
   if (event.type === 'domain.mechanical.crah.transitioned') return `CRAH: ${String(event.data.to)}`;
+  if (event.type === 'domain.scenario.failed') return 'Integrated scenario failed';
+  if (event.type === 'domain.scenario.timed-out') return 'Integrated scenario timed out';
+  if (event.type === 'domain.scenario.milestone.completed')
+    return `Scenario milestone: ${String(event.data.milestone)}`;
   if (event.type === 'failure.activated')
     return `Failure activated: ${String(event.data.failureId)}`;
   return event.type.replaceAll('.', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -337,6 +341,7 @@ export function presentMechanicalTimeline(
   const events = state.events.filter(
     (event) =>
       event.type.startsWith('domain.mechanical.') ||
+      event.type.startsWith('domain.scenario.') ||
       event.type.startsWith('alarm.') ||
       event.type.startsWith('failure.'),
   );

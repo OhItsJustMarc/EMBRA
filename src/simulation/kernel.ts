@@ -419,7 +419,14 @@ export function createSimulationKernel(
   ): void {
     for (const action of actions) {
       if (action.kind === 'event') {
-        emit(events, action.event.type, origin, action.event.data ?? {});
+        emit(
+          events,
+          action.event.type,
+          action.event.correlationId === undefined
+            ? origin
+            : { ...origin, correlationId: action.event.correlationId },
+          action.event.data ?? {},
+        );
         continue;
       }
 

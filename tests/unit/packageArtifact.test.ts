@@ -19,7 +19,7 @@ describe('portable artifact metadata', () => {
     expect(metadata.version).toBe('0.1.0');
     expect(metadata.portableArtifactName).toBe('critical-facilities-lab-mvp-0.1.zip');
     expect(packageScript).toContain('packageMetadata.portableArtifactName');
-    expect(packageScript).toContain('phase-4-shared-facility-kernel');
+    expect(packageScript).toContain('phase-5-integrated-scenario');
     expect(packageScript).not.toContain('critical-facilities-lab-phase0.zip');
   });
 });

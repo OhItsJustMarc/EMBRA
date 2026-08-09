@@ -1,5 +1,63 @@
 # Handoff State
 
+## Phase 5 — Accepted and closed
+
+### Completed deliverables
+
+- Added the `Integrated Utility Failure` scenario as a React-free domain hosted by the one accepted Phase 2 shared runtime. It introduces no duplicate electrical, mechanical, scheduler, alarm, replay, checksum, or stabilization runtime.
+- The scenario uses the existing typed `utility-unavailable` shared-failure command to initiate the accepted Phase 3 transfer controller, then observes the accepted Phase 4 restart controller. React renders projections and sends typed scenario, clock, reset, failure, and alarm commands only.
+- Tracks nine immutable milestones: utility failure, UPS support, generator available, electrical transfer complete, mechanical power restored, pump/flow confirmed, chiller available, CRAH cooling, and stable emergency operation.
+- The nominal fixture completes with Generator A loaded, Main Breaker A open, Generator Breaker A closed, Critical Bus A and Critical Load energized, UPS A online, Mechanical Distribution restored, and the mechanical controller at `COMPLETE`. The recorded Critical Load interruption is `0 ms` while UPS battery is usable.
+- Added clean terminal scenario handling for generator failed-start/lockout, electrical transfer timeout including breaker failures, UPS battery depletion, mechanical restart timeout, pump failed start, flow loss, chiller failed enable, and CRAH fan failure. Terminal states do not advance downstream milestones.
+- Added scenario panel controls, current step/result/timer/blocking reason, compact milestone list, reset, JSON scenario/event-log export, shared timeline evidence in both studios, responsive styling, 44 px targets, and visible focus treatment without redesigning the accepted SCADA shell.
+
+### Architecture, correlation, reset, replay, and checksum
+
+- `src/simulation` remains the sole authority for simulation time, scheduler, command results, immutable event reduction, failures, alarms, snapshots, reset, replay, checksum, bounded stabilization, and oscillation reporting.
+- `src/electrical/kernel.ts` hosts the scenario domain beside the accepted electrical and mechanical domain handlers. The initiating scenario command and utility-loss failure use one correlation ID; that correlation is retained through electrical transfer scheduling, mechanical restart scheduling, scenario milestones, failure, and terminal events.
+- The scenario watchdog uses the shared scheduler at 90 seconds of simulation time. `simulation.reset` restores the shared facility baseline and removes active scenario state, failures, alarms, timers, scheduled work, and stale scenario work together.
+- Headless tests prove identical nominal and failed scenario event order, sequences, state, alarms, replay output, and checksum. The scenario continues to use the Phase 2 bounded stabilization/oscillation mechanism.
+
+### Engineering assumptions
+
+- Phase 3 electrical engineering values remain unchanged, including the 750 kW UPS, 600 kW Critical Load, ten-minute full-load battery runtime, and 20% low-battery threshold.
+- Phase 4 mechanical values remain unchanged: 2 s electrical-restoration validation, 2 s pump start, 1 s flow confirmation, 5 s chiller start, 1 s CRAH fan start, and 30 s mechanical-restart timeout.
+- The Phase 5 integrated watchdog is 90 seconds of simulation time; it does not add physical, thermal, hydraulic, or electrical calculations.
+
+### Documentation and files
+
+- Added `docs/PHASE_5_INTEGRATED_SCENARIO.md` documenting the shared-runtime boundary, command/correlation model, nominal sequence, assumptions, failure handling, replay, presentation, and deliberate limitations.
+- Added `src/scenario` for scenario contracts, state handling, scheduler watchdog, presentation export, and public exports; added `ScenarioPanel.tsx` and `tests/unit/scenario/domain.test.ts`.
+- Updated shared simulation contracts/kernel, facility adapter/types, mechanical correlation and timeline projection, app shell/styles, packaging marker validation, package metadata coverage, and browser coverage.
+
+### Commands actually run and final results
+
+- `npm.cmd ci` — PASS.
+- `npm.cmd run typecheck` — PASS.
+- `npm.cmd run lint` — PASS.
+- `npm.cmd run format:check` — PASS.
+- `npm.cmd run test` — PASS: 77 Vitest tests, 2 asset tests, and 5 packaged-server tests.
+- `npm.cmd run build` — PASS.
+- `npm.cmd run test:e2e` — PASS: 43 Playwright tests.
+- `npm.cmd run package` — PASS.
+- `npm.cmd audit` — PASS: 0 vulnerabilities.
+- `python -m unittest discover -s tests/server -v` — PASS: 5 tests.
+
+### Portable package
+
+- `release/critical-facilities-lab-mvp-0.1.zip`
+- Full path: `C:\Users\helgh\Documents\AI - Training Simulator\CODEX - Project EMMA\critical-facilities-lab-codex-mvp01\critical-facilities-lab\release\critical-facilities-lab-mvp-0.1.zip`
+- Packaging verifies that the archive contains the Phase 5 integrated-scenario HMI marker.
+
+### Known limitations
+
+- The fixed MVP deliberately excludes Data Hall/rack/thermal modelling, hydraulic physics, procedures, assessment, instructor controls, scenario authoring, topology editing, synchronization switching, automatic transfer switching, cloud services, and multiplayer functionality.
+- Phase 6 release hardening, clean-machine validation, physical-tablet validation, guides, checksum distribution, and engineering review remain future work.
+
+### Next approved phase
+
+Phase 6 — Hardening / MVP 0.1 Release.
+
 ## Phase 4 — Accepted and closed
 
 ### Completed deliverables
