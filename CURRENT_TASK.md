@@ -1,28 +1,30 @@
-# Current Task — Phase 5 Integrated Scenario
+# Current Task — Phase 6 Hardening / MVP 0.1 Release
 
-Implement only Phase 5 from `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`.
+Implement only Phase 6 from `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`.
 
-Goal: connect the accepted electrical-transfer and mechanical-recovery domains into one deterministic integrated scenario.
+Goal: produce the MVP 0.1 release candidate from the accepted Phase 5 Integrated Scenario.
 
 Required deliverables:
 
-- Golden scenario fixture
-- Cross-domain dependencies
-- Scenario start, pause, step, speed, reset, and replay
-- Failure injection panel
-- Alarm acknowledgement
-- Timeline causation tracing
-- Stable emergency-operation completion condition
-- Scenario and event-log export
+- Clean-machine portable-package test
+- Physical Android tablet validation
+- Offline reload test
+- Performance and accessibility review
+- Electrical engineering review
+- Mechanical engineering review
+- Quick-start and user guides
+- Known limitations and training disclaimer
+- Version, changelog, ZIP, and SHA-256 checksum
 
-Phase 5 gate:
+Phase 6 gate:
 
-- Golden scenario event order is locked.
-- Critical-load interruption is 0 ms in the nominal run.
-- Mechanical recovery follows electrical restoration.
-- Every required failure variant produces expected alarms and final state.
-- Reset/replay produces an identical checksum.
+- All required commands pass.
+- No required external runtime requests.
+- Portable ZIP launches on supported desktops.
+- Tablet workflow is usable.
+- Pilot users can complete the golden scenario.
+- No unresolved critical defect remains.
 
-Do not begin Phase 6 hardening or release work. Preserve the accepted Phase 1 SCADA shell, Phase 3 Electrical Studio Logic, Phase 4 Mechanical Studio Logic, shared-kernel authority, offline runtime, and fixed topology.
+Preserve the accepted Phase 1 SCADA shell, Phase 2 shared-kernel authority, Phase 3 Electrical Studio Logic, Phase 4 Mechanical Studio Logic, Phase 5 Integrated Scenario, browser-only offline runtime, and fixed topology.
 
-Before changing code, read `AGENTS.md`, this task file, `HANDOFF_STATE.md`, `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`, the Phase 2 shared-kernel document, the Phase 3 and Phase 4 architecture documents, facility/scenario JSON, and accepted HMI boundaries. Inspect the repository, state the smallest implementation plan, add or update tests, implement only Phase 5, run all applicable verification commands, update documentation, and provide the completion report required by `AGENTS.md`.
+Do not begin post-MVP feature work. Before changing product files, read `AGENTS.md`, this task file, `HANDOFF_STATE.md`, `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`, accepted phase architecture documents, distribution documentation, and current repository state. State the smallest hardening/release plan, perform only approved Phase 6 work, run applicable verification, and provide the completion report required by `AGENTS.md`.
