@@ -1,33 +1,28 @@
-# Current Task — Phase 4 Mechanical Studio Logic
+# Current Task — Phase 5 Integrated Scenario
 
-Implement only Phase 4 from `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`.
+Implement only Phase 5 from `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`.
 
-Goal: make the Mechanical Studio fully functional while continuing to use the accepted shared simulation kernel. Keep all mechanical operating logic headless and deterministic; React may submit typed commands and render derived state only.
+Goal: connect the accepted electrical-transfer and mechanical-recovery domains into one deterministic integrated scenario.
 
 Required deliverables:
 
-- Pump state machine
-- Valve state machine
-- Chiller state machine
-- CRAH state machine
-- Mechanical path solver
-- Flow availability
-- Cooling availability and capacity
-- Electrical dependencies
-- Mechanical restart controller
-- Mechanical alarms and failures
-- Mechanical equipment controls
-- Mechanical timeline integration
+- Golden scenario fixture
+- Cross-domain dependencies
+- Scenario start, pause, step, speed, reset, and replay
+- Failure injection panel
+- Alarm acknowledgement
+- Timeline causation tracing
+- Stable emergency-operation completion condition
+- Scenario and event-log export
 
-Phase 4 gate:
+Phase 5 gate:
 
-- Flow is unavailable without a valid pump and valve path.
-- Chiller cannot become available without power and flow.
-- CRAH airflow and cooling are separate states.
-- The mechanical-restart nominal test passes.
-- Every mechanical failure variant has regression coverage.
-- Mechanical Studio uses real shared-kernel state.
+- Golden scenario event order is locked.
+- Critical-load interruption is 0 ms in the nominal run.
+- Mechanical recovery follows electrical restoration.
+- Every required failure variant produces expected alarms and final state.
+- Reset/replay produces an identical checksum.
 
-Do not implement Phase 5 integrated-scenario behavior, golden-scenario execution, cross-domain recovery orchestration, thermal or rack models, assessment, procedures, cloud functionality, multiplayer features, or topology editing.
+Do not begin Phase 6 hardening or release work. Preserve the accepted Phase 1 SCADA shell, Phase 3 Electrical Studio Logic, Phase 4 Mechanical Studio Logic, shared-kernel authority, offline runtime, and fixed topology.
 
-Before changing code, read `AGENTS.md`, this task file, `HANDOFF_STATE.md`, `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`, the Phase 0, Phase 2, and Phase 3 architecture documents, facility/scenario JSON, and the accepted Phase 1 HMI boundaries. Inspect the repository, state the smallest implementation plan, add or update tests, implement only Phase 4, run all applicable verification commands, update documentation, and provide the completion report required by `AGENTS.md`.
+Before changing code, read `AGENTS.md`, this task file, `HANDOFF_STATE.md`, `CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`, the Phase 2 shared-kernel document, the Phase 3 and Phase 4 architecture documents, facility/scenario JSON, and accepted HMI boundaries. Inspect the repository, state the smallest implementation plan, add or update tests, implement only Phase 5, run all applicable verification commands, update documentation, and provide the completion report required by `AGENTS.md`.
