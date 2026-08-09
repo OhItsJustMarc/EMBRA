@@ -171,6 +171,33 @@ class TestStaticServer(unittest.TestCase):
             with static_server(directory, close_log_streams=True) as port:
                 self.assertEqual(self.request(port, '/'), (200, '<h1>Foundation</h1>'))
 
+    def test_reports_a_clear_error_when_the_requested_port_is_already_in_use(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = Path(temporary_directory)
+            (directory / 'index.html').write_text('<h1>Foundation</h1>', encoding='utf-8')
+
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as occupied_socket:
+                occupied_socket.bind(('127.0.0.1', 0))
+                occupied_socket.listen()
+                occupied_port = int(occupied_socket.getsockname()[1])
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(LOCAL_SERVER),
+                        '--directory',
+                        str(directory),
+                        '--port',
+                        str(occupied_port),
+                    ],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f'port {occupied_port} is already in use', result.stderr)
+
     @unittest.skipUnless(os.name == 'nt', 'Windows server shutdown test runs only on Windows.')
     def test_local_server_handles_ctrl_break_and_releases_port(self):
         port = 8000

@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { access, cp, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { access, cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,11 +12,16 @@ const packageMetadata = JSON.parse(await readFile(resolve(projectRoot, 'package.
 if (typeof packageMetadata.portableArtifactName !== 'string') {
   throw new Error('package.json must define a portableArtifactName string.');
 }
+if (typeof packageMetadata.portableChecksumName !== 'string') {
+  throw new Error('package.json must define a portableChecksumName string.');
+}
 const distributionDirectory = resolve(projectRoot, 'dist');
 const portableRoot = resolve(projectRoot, 'dist-portable');
 const portableDirectory = resolve(portableRoot, 'critical-facilities-lab');
 const releaseDirectory = resolve(projectRoot, 'release');
 const archivePath = resolve(releaseDirectory, packageMetadata.portableArtifactName);
+const checksumPath = resolve(releaseDirectory, packageMetadata.portableChecksumName);
+const currentHmiMarker = 'phase-5-integrated-scenario';
 
 const packageEntries = [
   ['dist', 'www'],
@@ -98,8 +104,7 @@ async function verifyStagingDirectory() {
       .filter((assetPath) => assetPath.endsWith('.js'))
       .map((assetPath) => readFile(resolve(portableDirectory, 'www', assetPath))),
   );
-  const hmiMarker = 'phase-5-integrated-scenario';
-  if (!Buffer.concat(applicationAssets).toString('utf8').includes(hmiMarker)) {
+  if (!Buffer.concat(applicationAssets).toString('utf8').includes(currentHmiMarker)) {
     throw new Error(
       'Portable package application assets do not contain the current Phase 5 integrated-scenario HMI marker.',
     );
@@ -107,7 +112,7 @@ async function verifyStagingDirectory() {
 }
 
 async function createArchive() {
-  await rm(archivePath, { force: true });
+  await Promise.all([rm(archivePath, { force: true }), rm(checksumPath, { force: true })]);
   await mkdir(releaseDirectory, { recursive: true });
 
   await new Promise((resolvePromise, rejectPromise) => {
@@ -132,6 +137,8 @@ async function verifyArchive() {
     'critical-facilities-lab/launch.sh',
     'critical-facilities-lab/Install Desktop Shortcut.bat',
     'critical-facilities-lab/install-desktop-shortcut.ps1',
+    'critical-facilities-lab/PORTABLE_DISTRIBUTION.md',
+    'critical-facilities-lab/README.md',
   ]);
   const archiveEntries = new Set();
 
@@ -158,14 +165,34 @@ async function verifyArchive() {
     }
   }
 
+  if (
+    [...archiveEntries].some(
+      (entry) =>
+        entry.includes('/src/') ||
+        entry.includes('/tests/') ||
+        entry.includes('/node_modules/') ||
+        entry.includes('/.git/'),
+    )
+  ) {
+    throw new Error('Portable ZIP contains development source or tooling.');
+  }
+
   if ((await stat(archivePath)).size === 0) {
     throw new Error('Portable ZIP is empty.');
   }
+}
+
+async function writeChecksum() {
+  const archive = await readFile(archivePath);
+  const checksum = createHash('sha256').update(archive).digest('hex');
+  await writeFile(checksumPath, `${checksum} *${packageMetadata.portableArtifactName}\n`, 'utf8');
+  console.log(`SHA-256 ${checksum}`);
 }
 
 await copyPackageFiles();
 await verifyStagingDirectory();
 await createArchive();
 await verifyArchive();
+await writeChecksum();
 
 console.log(`Created ${archivePath}`);

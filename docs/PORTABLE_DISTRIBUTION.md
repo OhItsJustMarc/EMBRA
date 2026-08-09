@@ -1,25 +1,77 @@
-# Portable distribution
+# EMMA MVP 0.1 Portable Distribution
 
-`npm run package` creates `release/critical-facilities-lab-mvp-0.1.zip`. Extract it to a local
-directory, then run `launch.bat` on Windows or `sh launch.sh` on macOS/Linux.
+The approved portable artifact name is `critical-facilities-lab-mvp-0.1.zip`. It is phase-neutral:
+the same versioned name is used for the complete MVP 0.1 release, rather than retaining a stale
+phase-specific filename. Packaging also creates `critical-facilities-lab-mvp-0.1.zip.sha256` for
+the exact generated archive.
 
-On Windows, run `Install Desktop Shortcut.bat` once after extraction to add a `Critical
-Facilities Lab` shortcut to the current user's Desktop. The shortcut targets `launch.bat` in the
-extracted folder. If that folder is moved or deleted, run the installer again from its new
-location before using the Desktop shortcut.
+## Package contents and boundary
 
-The package contains the current prebuilt static application, including the accepted Phase 1 SCADA
-HMI, local service-worker assets, a minimal Python static server, and launchers. Packaging verifies
-that staged assets match the current production build. It does not contain Node.js, a backend, or
-raw source files.
+`npm.cmd run package` creates a clean staging tree and ZIP containing:
 
-Requirements:
+- the current Vite `dist/` production application under `www/`, including the service worker and
+  manifest;
+- `local_server.py`, which only serves static files from `www/` on loopback;
+- attached launchers, a Windows shortcut installer, this guide, and the release README.
 
-- A current desktop browser with service-worker support.
-- Python 3 available as `py -3` or `python` on Windows, or `python3` on macOS/Linux.
-- Local TCP port 8000 available on Windows. The macOS/Linux launcher accepts `APP_PORT` to use
-  another port.
+The package is validated against the current production index and entry assets, including the
+accepted integrated-scenario HMI marker. It contains no `src/`, `tests/`, `node_modules`, `.git`,
+backend, or Node.js runtime. Production source maps are disabled for the portable build.
 
-Keep the terminal or command window open while using the app. On Windows, press `Ctrl+C` or
-close the launcher command window to stop the server; this also closes its local port. The server
-binds only to `127.0.0.1` and makes no network request.
+## Build and validate
+
+```powershell
+npm.cmd run build
+npm.cmd run package
+npm.cmd run verify:release
+Get-FileHash release\critical-facilities-lab-mvp-0.1.zip -Algorithm SHA256
+```
+
+Compare `Get-FileHash` with the hash recorded in
+`release/critical-facilities-lab-mvp-0.1.zip.sha256`. `verify:release` checks the archive’s
+required files, checksum, single portable root, and absence of development tooling.
+
+## Windows launch and shutdown
+
+1. Extract the ZIP outside the source repository. A path with spaces is supported.
+2. Double-click `launch.bat` from the extracted `critical-facilities-lab` folder.
+3. Open `http://127.0.0.1:8000/` if a browser window is not already open.
+4. Keep the command window open while using EMMA.
+5. Press `Ctrl+C` or close that command window to stop the attached Python server. It releases
+   port 8000 with the launcher process tree.
+
+The launcher tries `py -3` first, then `python`. It never uses `start`, `cmd /k`, `pause`, a
+detached server, or Node.js. Run `Install Desktop Shortcut.bat` after extraction if a desktop
+shortcut is desired. The shortcut points to the current extracted folder; recreate it if the
+folder is moved.
+
+If launch reports that port 8000 is already in use, close the other local process and retry. The
+static server intentionally binds only to `127.0.0.1`; it does not expose the application on a
+network interface.
+
+## macOS/Linux launch and shutdown
+
+Python 3 must be available as `python3`.
+
+```sh
+sh launch.sh
+```
+
+Set `APP_PORT` before launch to use an alternate port. The script uses `exec` so `Ctrl+C` stops the
+foreground Python server directly.
+
+## Offline update recovery
+
+On a first launch, allow the local page to finish loading so its service worker can cache the
+production shell. Electrical Studio, Mechanical Studio, the integrated scenario, themes,
+preferences, alarms/events, reset, and replay then work without external requests.
+
+If a new extraction appears to show an older UI, close all EMMA tabs, clear site data (including
+service workers and caches) for `127.0.0.1`, reopen the current package, and reload once while the
+launcher is running. The current worker claims clients and cleans old caches automatically.
+
+## Manual package acceptance
+
+Perform the clean-extraction, launcher, offline-reload, reset, scenario, and shutdown checks in
+[`RELEASE_CANDIDATE_CHECKLIST.md`](RELEASE_CANDIDATE_CHECKLIST.md). Record actual outcomes; the
+checklist is not a claim that a particular physical device or pilot session has been completed.

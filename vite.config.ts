@@ -52,6 +52,6 @@ export default defineConfig({
   build: {
     emptyOutDir: true,
     outDir: resolve(applicationRoot, 'dist'),
-    sourcemap: true,
+    sourcemap: false,
   },
 });

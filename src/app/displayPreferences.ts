@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { getMediaQueryList, mediaQueryMatches } from '@/app/browserCapabilities';
 import { PreferencesAdapter } from '@/platform/persistence/preferencesAdapter';
 
 export type MotionPreference = 'full' | 'reduced' | 'off';
@@ -59,29 +60,25 @@ export function resolveInteractionMode(
   return 'desktop';
 }
 
-function getMediaMatches(query: string): boolean {
-  return typeof window !== 'undefined' && window.matchMedia(query).matches;
-}
-
 export function getInteractionCapabilities(): InteractionCapabilities {
-  const primaryPointer = getMediaMatches('(pointer: coarse)')
+  const primaryPointer = mediaQueryMatches('(pointer: coarse)')
     ? 'coarse'
-    : getMediaMatches('(pointer: fine)')
+    : mediaQueryMatches('(pointer: fine)')
       ? 'fine'
       : 'none';
 
   return {
     primaryPointer,
-    hover: getMediaMatches('(hover: hover)'),
-    anyCoarsePointer: getMediaMatches('(any-pointer: coarse)'),
-    maxTouchPoints: typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints,
+    hover: mediaQueryMatches('(hover: hover)'),
+    anyCoarsePointer: mediaQueryMatches('(any-pointer: coarse)'),
+    maxTouchPoints: typeof navigator === 'undefined' ? 0 : (navigator.maxTouchPoints ?? 0),
     viewportWidth: typeof window === 'undefined' ? 0 : window.innerWidth,
     viewportHeight: typeof window === 'undefined' ? 0 : window.innerHeight,
   };
 }
 
 function getSystemPrefersReducedMotion(): boolean {
-  return getMediaMatches('(prefers-reduced-motion: reduce)');
+  return mediaQueryMatches('(prefers-reduced-motion: reduce)');
 }
 
 function readLocalPreference<Value extends string>(key: string): Value | undefined {
@@ -141,26 +138,26 @@ export function useDisplayPreferences(): DisplayPreferencesState {
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
   useEffect(() => {
-    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reducedMotionQuery = getMediaQueryList('(prefers-reduced-motion: reduce)');
     const pointerQueries = [
-      window.matchMedia('(pointer: coarse)'),
-      window.matchMedia('(pointer: fine)'),
-      window.matchMedia('(hover: hover)'),
-      window.matchMedia('(any-pointer: coarse)'),
-    ];
+      getMediaQueryList('(pointer: coarse)'),
+      getMediaQueryList('(pointer: fine)'),
+      getMediaQueryList('(hover: hover)'),
+      getMediaQueryList('(any-pointer: coarse)'),
+    ].filter((query): query is MediaQueryList => query !== undefined);
     const updateEnvironment = (): void => {
-      setSystemPrefersReducedMotion(reducedMotionQuery.matches);
+      setSystemPrefersReducedMotion(reducedMotionQuery?.matches ?? false);
       setCapabilities(getInteractionCapabilities());
     };
 
     updateEnvironment();
-    reducedMotionQuery.addEventListener('change', updateEnvironment);
+    reducedMotionQuery?.addEventListener('change', updateEnvironment);
     pointerQueries.forEach((query) => query.addEventListener('change', updateEnvironment));
-    window.addEventListener('resize', updateEnvironment);
+    window?.addEventListener?.('resize', updateEnvironment);
     return () => {
-      reducedMotionQuery.removeEventListener('change', updateEnvironment);
+      reducedMotionQuery?.removeEventListener('change', updateEnvironment);
       pointerQueries.forEach((query) => query.removeEventListener('change', updateEnvironment));
-      window.removeEventListener('resize', updateEnvironment);
+      window?.removeEventListener?.('resize', updateEnvironment);
     };
   }, []);
 

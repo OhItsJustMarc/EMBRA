@@ -2,6 +2,7 @@
 """Minimal static SPA server for the offline portable package; contains no application logic."""
 
 import argparse
+import errno
 import webbrowser
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -71,7 +72,17 @@ def main() -> None:
     handler = lambda *args, **kwargs: OfflineStaticRequestHandler(
         *args, directory=str(directory), **kwargs
     )
-    server = OfflineThreadingHTTPServer((arguments.host, arguments.port), handler)
+    try:
+        server = OfflineThreadingHTTPServer((arguments.host, arguments.port), handler)
+    except OSError as error:
+        address_in_use = {errno.EADDRINUSE, 10048}
+        windows_port_unavailable = {10013, 10048}
+        if error.errno in address_in_use or getattr(error, 'winerror', None) in windows_port_unavailable:
+            raise SystemExit(
+                f'Cannot start Critical Facilities Lab: port {arguments.port} is already in use. '
+                'Close the other local application or choose a free port.'
+            ) from None
+        raise
 
     try:
         try:

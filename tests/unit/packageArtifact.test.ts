@@ -7,6 +7,7 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 interface PackageMetadata {
   readonly version: string;
   readonly portableArtifactName: string;
+  readonly portableChecksumName: string;
 }
 
 describe('portable artifact metadata', () => {
@@ -15,11 +16,26 @@ describe('portable artifact metadata', () => {
       await readFile(resolve(projectRoot, 'package.json'), 'utf8'),
     ) as PackageMetadata;
     const packageScript = await readFile(resolve(projectRoot, 'scripts/package.mjs'), 'utf8');
+    const releaseVerifier = await readFile(
+      resolve(projectRoot, 'scripts/verify-release.mjs'),
+      'utf8',
+    );
+    const portableVerifier = await readFile(
+      resolve(projectRoot, 'scripts/verify-portable.mjs'),
+      'utf8',
+    );
 
     expect(metadata.version).toBe('0.1.0');
     expect(metadata.portableArtifactName).toBe('critical-facilities-lab-mvp-0.1.zip');
+    expect(metadata.portableChecksumName).toBe('critical-facilities-lab-mvp-0.1.zip.sha256');
     expect(packageScript).toContain('packageMetadata.portableArtifactName');
+    expect(packageScript).toContain('packageMetadata.portableChecksumName');
+    expect(packageScript).toContain("createHash('sha256')");
     expect(packageScript).toContain('phase-5-integrated-scenario');
     expect(packageScript).not.toContain('critical-facilities-lab-phase0.zip');
+    expect(releaseVerifier).toContain('Portable ZIP checksum does not match');
+    expect(releaseVerifier).toContain("entry.includes('/node_modules/')");
+    expect(portableVerifier).toContain('context.setOffline(true)');
+    expect(portableVerifier).toContain('phase-5-integrated-scenario');
   });
 });

@@ -6,6 +6,7 @@ import { EmmaBrand } from '@/app/components/EmmaBrand';
 import { ScenarioPanel } from '@/app/components/ScenarioPanel';
 import { StudioDiagram } from '@/app/components/StudioDiagram';
 import { ThemeSelector } from '@/app/components/ThemeSelector';
+import { mediaQueryMatches } from '@/app/browserCapabilities';
 import { useDisplayPreferences } from '@/app/displayPreferences';
 import { getEquipmentToneLabel } from '@/app/hmiPresentation';
 import { getEquipment, mockStudios, type StudioId } from '@/app/mockStudio';
@@ -128,7 +129,7 @@ export function App(): React.JSX.Element {
   const resolvedTheme = resolveTheme(
     colorway,
     appearancePreference,
-    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: light)').matches,
+    mediaQueryMatches('(prefers-color-scheme: light)'),
   );
 
   useSimulationRunner({
@@ -742,6 +743,11 @@ export function App(): React.JSX.Element {
           </section>
         </main>
       </div>
+      <footer className="release-footer" aria-label="Application release identity">
+        <strong>EMMA MVP 0.1</strong>
+        <span>Electrical &amp; Mechanical Mastery Application</span>
+        <span>Offline training release candidate</span>
+      </footer>
     </div>
   );
 }

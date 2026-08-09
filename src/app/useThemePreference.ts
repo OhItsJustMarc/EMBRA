@@ -10,6 +10,7 @@ import {
   type ColorwayId,
 } from '@/app/theme';
 import { migrateRetiredThemePreference } from '@/app/themeMigration';
+import { getMediaQueryList, mediaQueryMatches } from '@/app/browserCapabilities';
 import { PreferencesAdapter } from '@/platform/persistence/preferencesAdapter';
 
 const appearancePreferenceKey = 'phase-3.appearance-preference';
@@ -17,9 +18,7 @@ const colorwayPreferenceKey = 'phase-3.colorway-preference';
 const retiredThemePreferenceKey = 'phase-1.theme-preference';
 
 function getSystemPrefersLight(): boolean {
-  return (
-    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: light)').matches
-  );
+  return mediaQueryMatches('(prefers-color-scheme: light)');
 }
 
 function applyTheme(
@@ -54,7 +53,10 @@ export function useThemePreference(): ThemePreferenceState {
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    const mediaQuery = getMediaQueryList('(prefers-color-scheme: light)');
+    if (mediaQuery === undefined) {
+      return undefined;
+    }
     const handleChange = (): void => setSystemPrefersLight(mediaQuery.matches);
 
     handleChange();

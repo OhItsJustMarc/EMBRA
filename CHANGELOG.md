@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased — MVP 0.1 release-candidate hardening
+
+### Added
+
+- EMMA MVP 0.1 release identity in the application footer, release-candidate checklist, current
+  quick start, portable-operation guidance, manual acceptance matrix, training disclaimer, and
+  recovery/troubleshooting instructions.
+- SHA-256 sidecar generation for the phase-neutral portable ZIP plus `npm.cmd run verify:release`
+  validation of archive contents, checksum, and absence of development source/tooling.
+- Regression coverage for optional browser media-query APIs, repeated reset/presentation preference
+  retention, release identity, archive metadata, and an occupied local-server port.
+
+### Changed
+
+- Hardened display preferences for constrained web views without `matchMedia`; safe desktop
+  defaults preserve the HMI when optional browser capabilities are unavailable.
+- Improved the portable static-server diagnostic for port conflicts, kept foreground launcher
+  shutdown attached to the server, and disabled production source maps in the portable build.
+- Updated portable-package documentation to describe the current Phase 5 integrated HMI, stale
+  service-worker recovery, checksum verification, and no-Node distribution boundary.
+
 ## 0.1.0-phase5 — 2026-08-09
 
 ### Added

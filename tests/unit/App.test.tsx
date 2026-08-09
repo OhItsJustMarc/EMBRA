@@ -7,6 +7,8 @@ describe('App', () => {
     const markup = renderToStaticMarkup(<App />);
 
     expect(markup).toContain('Critical Facilities Lab');
+    expect(markup).toContain('EMMA MVP 0.1');
+    expect(markup).toContain('Electrical &amp; Mechanical Mastery Application');
     expect(markup).toContain('Electrical Studio');
     expect(markup).toContain('Colorway');
     expect(markup).toContain('Appearance');

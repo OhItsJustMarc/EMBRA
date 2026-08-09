@@ -171,6 +171,9 @@ test('serves the live Phase 5 integrated-scenario HMI from the Vite production p
   await expect(page.getByTestId('appearance-selector')).toBeVisible();
   await expect(page.getByText('Equipment faceplate', { exact: true })).toBeVisible();
   await expect(page.locator('[data-build-marker="phase-5-integrated-scenario"]')).toBeVisible();
+  await expect(
+    page.getByRole('contentinfo', { name: 'Application release identity' }),
+  ).toContainText('EMMA MVP 0.1');
 });
 
 test('offers the ten neutral colorways with a separate appearance preference', async ({ page }) => {
@@ -1678,6 +1681,70 @@ test('persists local studio preferences with the IndexedDB adapter', async ({ pa
   await page.reload();
 
   await expect(page.getByTestId('header-studio')).toHaveText('Mechanical Studio');
+});
+
+test('falls back safely from corrupt persisted presentation preferences', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('critical-facilities-lab', 1);
+      request.addEventListener('success', () => resolve(request.result));
+      request.addEventListener('error', () => reject(request.error));
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('preferences', 'readwrite');
+      const preferences = transaction.objectStore('preferences');
+      preferences.put('not-a-studio', 'phase-1.active-studio');
+      preferences.put('not-an-equipment-id', 'phase-1.selected-equipment.electrical');
+      preferences.put('not-a-colorway', 'phase-3.colorway-preference');
+      preferences.put('not-an-appearance', 'phase-3.appearance-preference');
+      preferences.put('not-a-motion-mode', 'phase-3.motion-preference');
+      preferences.put('not-an-interaction-mode', 'phase-3.interaction-preference');
+      transaction.addEventListener('complete', () => resolve());
+      transaction.addEventListener('error', () => reject(transaction.error));
+    });
+    database.close();
+    localStorage.setItem('critical-facilities-lab.motion-preference', 'not-a-motion-mode');
+    localStorage.setItem(
+      'critical-facilities-lab.interaction-preference',
+      'not-an-interaction-mode',
+    );
+  });
+
+  await page.reload();
+  await expect(page.getByTestId('header-studio')).toHaveText('Electrical Studio');
+  await expect(page.getByTestId('colorway-selector')).toHaveValue('command-gold');
+  await expect(page.getByTestId('appearance-selector')).toHaveValue('dark');
+  await expect(page.getByTestId('motion-selector')).toHaveValue('full');
+  await expect(page.getByTestId('interaction-selector')).toHaveValue('auto');
+  await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Utility A');
+});
+
+test('preserves presentation preferences through repeated shared-kernel resets', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await page.getByTestId('colorway-selector').selectOption('indigo-command');
+  await page.getByTestId('appearance-selector').selectOption('light');
+  await page.getByTestId('motion-selector').selectOption('off');
+  await page.getByTestId('interaction-selector').selectOption('touch');
+
+  for (let cycle = 0; cycle < 3; cycle += 1) {
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await expect(page.getByTestId('simulation-time')).toHaveText('00:00:00');
+    await expect(page.getByTestId('scenario-state')).toHaveText('Idle');
+  }
+
+  await page.reload();
+  await expect(page.getByTestId('header-studio')).toHaveText('Mechanical Studio');
+  await expect(page.getByTestId('colorway-selector')).toHaveValue('indigo-command');
+  await expect(page.getByTestId('appearance-selector')).toHaveValue('light');
+  await expect(page.getByTestId('motion-selector')).toHaveValue('off');
+  await expect(page.getByTestId('interaction-selector')).toHaveValue('touch');
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).resolves.toBe(true);
 });
 
 test('uses no required external runtime requests', async ({ page }) => {

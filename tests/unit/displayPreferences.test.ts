@@ -1,4 +1,5 @@
 import {
+  getInteractionCapabilities,
   resolveInteractionMode,
   resolveMotionMode,
   type InteractionCapabilities,
@@ -48,5 +49,16 @@ describe('display preferences', () => {
     expect(resolveMotionMode('reduced', false)).toBe('reduced');
     expect(resolveMotionMode('off', false)).toBe('off');
     expect(resolveMotionMode('full', true)).toBe('reduced');
+  });
+
+  it('uses safe desktop defaults when optional browser media-query APIs are unavailable', () => {
+    expect(getInteractionCapabilities()).toEqual({
+      primaryPointer: 'none',
+      hover: false,
+      anyCoarsePointer: false,
+      maxTouchPoints: 0,
+      viewportWidth: 0,
+      viewportHeight: 0,
+    });
   });
 });

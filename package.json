@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "portableArtifactName": "critical-facilities-lab-mvp-0.1.zip",
+  "portableChecksumName": "critical-facilities-lab-mvp-0.1.zip.sha256",
   "description": "Offline browser foundation for the Critical Facilities Lab training application.",
   "type": "module",
   "engines": {
@@ -19,7 +20,9 @@
     "build": "tsc --noEmit && vite build --config vite.config.ts",
     "preview": "vite preview --config vite.config.ts --host 127.0.0.1",
     "test:e2e": "npm run build && playwright test",
-    "package": "npm run build && node scripts/package.mjs"
+    "package": "npm run build && node scripts/package.mjs",
+    "verify:release": "node scripts/verify-release.mjs",
+    "verify:portable": "node scripts/verify-portable.mjs"
   },
   "dependencies": {
     "idb": "^8.0.3",
