@@ -1,8 +1,6 @@
 interface PreferenceControlProps {
   readonly label: string;
   readonly htmlFor: string;
-  readonly status: string;
-  readonly statusId?: string;
   readonly className?: string;
   readonly children: React.ReactNode;
 }
@@ -16,8 +14,6 @@ interface PreferenceControlProps {
 export function PreferenceControl({
   label,
   htmlFor,
-  status,
-  statusId,
   className,
   children,
 }: PreferenceControlProps): React.JSX.Element {
@@ -27,9 +23,6 @@ export function PreferenceControl({
         {label}
       </label>
       <div className="preference-control__field">{children}</div>
-      <span id={statusId} className="preference-control__status">
-        {status}
-      </span>
     </div>
   );
 }

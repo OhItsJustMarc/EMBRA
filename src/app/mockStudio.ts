@@ -53,9 +53,13 @@ export interface MockStudio {
 }
 
 export interface MockAlarm {
+  readonly id: string;
   readonly severity: 'Advisory' | 'Notice' | 'CRITICAL' | 'WARNING' | 'ADVISORY' | 'INFO';
   readonly title: string;
   readonly detail: string;
+  readonly acknowledged: boolean;
+  /** Existing domain context supplied by the live presentation adapter. */
+  readonly source?: string;
 }
 
 export interface MockTimelineEvent {
@@ -424,14 +428,20 @@ export const mockStudios: Readonly<Record<StudioId, MockStudio>> = {
 
 export const mockAlarms: readonly MockAlarm[] = [
   {
+    id: 'mock-workspace-state',
     severity: 'Advisory',
     title: 'Training workspace uses mocked state',
     detail: 'No alarm engine or failure behavior is active in Phase 1.',
+    acknowledged: false,
+    source: 'Training',
   },
   {
+    id: 'mock-generator-transfer',
     severity: 'Notice',
     title: 'Generator transfer automation unavailable',
     detail: 'Controller panels show read-only placeholder inputs until a later phase.',
+    acknowledged: false,
+    source: 'Training',
   },
 ];
 

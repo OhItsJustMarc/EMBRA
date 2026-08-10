@@ -1,7 +1,6 @@
 import type {
   InteractionMode,
   InteractionPreference,
-  MotionMode,
   MotionPreference,
 } from '@/app/displayPreferences';
 
@@ -9,7 +8,6 @@ import { PreferenceControl } from './PreferenceControl';
 
 interface DisplayPreferencesProps {
   readonly motionPreference: MotionPreference;
-  readonly motionMode: MotionMode;
   readonly onMotionChange: (preference: MotionPreference) => void;
   readonly interactionPreference: InteractionPreference;
   readonly interactionMode: InteractionMode;
@@ -18,26 +16,24 @@ interface DisplayPreferencesProps {
 
 export function DisplayPreferences({
   motionPreference,
-  motionMode,
   onMotionChange,
   interactionPreference,
   interactionMode,
   onInteractionChange,
 }: DisplayPreferencesProps): React.JSX.Element {
+  const interactionLabel =
+    interactionPreference === 'auto'
+      ? `Interaction Mode · Auto → ${interactionMode === 'desktop' ? 'Desktop' : 'Touch'}`
+      : `Interaction Mode · ${interactionMode === 'desktop' ? 'Desktop' : 'Touch'}`;
+
   return (
     <div className="display-preferences" aria-label="Display preferences">
-      <PreferenceControl
-        htmlFor="motion-preference"
-        label="Motion"
-        status={`Active: ${motionMode}`}
-        statusId="motion-preference-result"
-      >
+      <PreferenceControl htmlFor="motion-preference" label="Motion">
         <select
           id="motion-preference"
           value={motionPreference}
           data-primary-target
           data-testid="motion-selector"
-          aria-describedby="motion-preference-result"
           onChange={(event) => onMotionChange(event.target.value as MotionPreference)}
         >
           <option value="full">Full</option>
@@ -45,18 +41,12 @@ export function DisplayPreferences({
           <option value="off">Off</option>
         </select>
       </PreferenceControl>
-      <PreferenceControl
-        htmlFor="interaction-preference"
-        label="Interaction Mode"
-        status={interactionPreference === 'auto' ? `Auto (${interactionMode})` : interactionMode}
-        statusId="interaction-preference-result"
-      >
+      <PreferenceControl htmlFor="interaction-preference" label={interactionLabel}>
         <select
           id="interaction-preference"
           value={interactionPreference}
           data-primary-target
           data-testid="interaction-selector"
-          aria-describedby="interaction-preference-result"
           onChange={(event) => onInteractionChange(event.target.value as InteractionPreference)}
         >
           <option value="auto">Auto</option>

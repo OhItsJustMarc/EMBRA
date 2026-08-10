@@ -46,11 +46,11 @@ export function ScenarioPanel({
       <p className="scenario-panel__description">
         Coordinates the existing shared electrical transfer and mechanical restart controllers.
       </p>
-      <dl className="compact-data-list scenario-panel__readouts">
-        <div>
-          <dt>Active step</dt>
-          <dd data-testid="scenario-active-step">{scenario.activeStep}</dd>
-        </div>
+      <div className="scenario-panel__active-step">
+        <p className="technical-label">Active step</p>
+        <strong data-testid="scenario-active-step">{scenario.activeStep}</strong>
+      </div>
+      <dl className="scenario-panel__metrics">
         <div>
           <dt>Watchdog</dt>
           <dd>{seconds(scenario.timeoutDueAtMs, currentTimeMs)}</dd>
@@ -66,6 +66,7 @@ export function ScenarioPanel({
           <dd data-testid="scenario-blocking-reason">{scenario.blockingReason ?? 'None'}</dd>
         </div>
       </dl>
+      <p className="technical-label scenario-panel__sequence-heading">Scenario sequence</p>
       <ol className="scenario-milestones" aria-label="Integrated scenario milestones">
         {scenarioMilestoneIds.map((id, index) => {
           const milestone = scenario.milestones[id];
@@ -80,15 +81,21 @@ export function ScenarioPanel({
           );
         })}
       </ol>
-      <div className="failure-controls" aria-label="Integrated scenario controls">
+      <div className="scenario-actions" aria-label="Integrated scenario controls">
         <button type="button" data-primary-target onClick={onStart} disabled={!canStart}>
           Start scenario
         </button>
-        <button type="button" data-primary-target onClick={onAbort} disabled={!canAbort}>
-          Abort scenario
-        </button>
         <button type="button" data-primary-target onClick={onReset}>
           Reset scenario
+        </button>
+        <button
+          className="scenario-actions__abort"
+          type="button"
+          data-primary-target
+          onClick={onAbort}
+          disabled={!canAbort}
+        >
+          Abort scenario
         </button>
         <button type="button" data-primary-target onClick={onExport}>
           Export scenario log

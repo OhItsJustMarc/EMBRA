@@ -12,8 +12,9 @@ export const colorwayIds = [
 ] as const;
 
 export type ColorwayId = (typeof colorwayIds)[number];
-export type AppearancePreference = 'light' | 'dark' | 'system';
-export type ResolvedAppearance = Exclude<AppearancePreference, 'system'>;
+/** The HMI is intentionally dark-only while the approved colorways remain selectable. */
+export type AppearancePreference = 'dark';
+export type ResolvedAppearance = AppearancePreference;
 
 export interface ColorwayDefinition {
   readonly id: ColorwayId;
@@ -48,7 +49,7 @@ export function isColorwayId(value: string | undefined): value is ColorwayId {
 }
 
 export function isAppearancePreference(value: string | undefined): value is AppearancePreference {
-  return value === 'light' || value === 'dark' || value === 'system';
+  return value === 'dark';
 }
 
 export function getColorwayDefinition(colorwayId: ColorwayId): ColorwayDefinition {
@@ -61,25 +62,9 @@ export function getColorwayDefinition(colorwayId: ColorwayId): ColorwayDefinitio
   return colorway;
 }
 
-export function resolveTheme(
-  colorwayId: ColorwayId,
-  appearancePreference: AppearancePreference,
-  systemPrefersLight: boolean,
-): ResolvedTheme {
+export function resolveTheme(colorwayId: ColorwayId): ResolvedTheme {
   return {
     colorway: getColorwayDefinition(colorwayId),
-    appearance:
-      appearancePreference === 'system'
-        ? systemPrefersLight
-          ? 'light'
-          : 'dark'
-        : appearancePreference,
+    appearance: defaultAppearancePreference,
   };
-}
-
-export function formatAppearanceStatus(
-  appearancePreference: AppearancePreference,
-  resolvedAppearance: ResolvedAppearance,
-): string {
-  return appearancePreference === 'system' ? `System ${resolvedAppearance}` : resolvedAppearance;
 }

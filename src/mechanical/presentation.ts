@@ -306,11 +306,14 @@ export function presentMechanicalAlarms(state: ElectricalRuntimeState): readonly
   return Object.values(state.alarms)
     .filter((alarm) => alarm.active && mechanicalIds.has(alarm.id))
     .map((alarm) => ({
+      id: alarm.id,
       severity: alarm.severity,
       title: alarm.title,
       detail: alarm.acknowledged
         ? 'Acknowledged; mechanical condition remains active.'
         : 'Active shared-kernel mechanical condition.',
+      acknowledged: alarm.acknowledged,
+      source: 'Mechanical',
     }));
 }
 

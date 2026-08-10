@@ -1,13 +1,7 @@
-import {
-  defaultAppearancePreference,
-  defaultColorway,
-  type AppearancePreference,
-  type ColorwayId,
-} from '@/app/theme';
+import { defaultColorway, type ColorwayId } from '@/app/theme';
 
 export interface ThemePreferences {
   readonly colorway: ColorwayId;
-  readonly appearance: AppearancePreference;
 }
 
 /**
@@ -15,17 +9,17 @@ export interface ThemePreferences {
  * retired values isolated here so no obsolete preset is rendered or selectable.
  */
 const retiredPresetPreferences: Readonly<Record<string, ThemePreferences>> = {
-  'matrix-dark': { colorway: 'command-gold', appearance: 'dark' },
-  'equinix-dark': { colorway: 'command-gold', appearance: 'dark' },
-  'cobalt-dark': { colorway: 'command-gold', appearance: 'dark' },
-  'reactor-dark': { colorway: 'command-gold', appearance: 'dark' },
-  'graphite-dark': { colorway: 'command-gold', appearance: 'dark' },
-  'matrix-light': { colorway: 'command-gold', appearance: 'light' },
-  'equinix-light': { colorway: 'command-gold', appearance: 'light' },
-  'blueprint-light': { colorway: 'command-gold', appearance: 'light' },
-  'cleanroom-light': { colorway: 'command-gold', appearance: 'light' },
-  'paper-light': { colorway: 'command-gold', appearance: 'light' },
-  system: { colorway: 'command-gold', appearance: 'system' },
+  'matrix-dark': { colorway: 'command-gold' },
+  'equinix-dark': { colorway: 'command-gold' },
+  'cobalt-dark': { colorway: 'command-gold' },
+  'reactor-dark': { colorway: 'command-gold' },
+  'graphite-dark': { colorway: 'command-gold' },
+  'matrix-light': { colorway: 'command-gold' },
+  'equinix-light': { colorway: 'command-gold' },
+  'blueprint-light': { colorway: 'command-gold' },
+  'cleanroom-light': { colorway: 'command-gold' },
+  'paper-light': { colorway: 'command-gold' },
+  system: { colorway: 'command-gold' },
 };
 
 export function migrateRetiredThemePreference(
@@ -37,6 +31,5 @@ export function migrateRetiredThemePreference(
 export function defaultThemePreferences(): ThemePreferences {
   return {
     colorway: defaultColorway,
-    appearance: defaultAppearancePreference,
   };
 }

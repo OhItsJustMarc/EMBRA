@@ -6,22 +6,28 @@ describe('App', () => {
   it('renders the accepted HMI around the live Phase 3 electrical kernel', () => {
     const markup = renderToStaticMarkup(<App />);
 
-    expect(markup).toContain('Critical Facilities Lab');
-    expect(markup).toContain('EMMA MVP 0.1');
-    expect(markup).toContain('Electrical &amp; Mechanical Mastery Application');
     expect(markup).toContain('Electrical Studio');
     expect(markup).toContain('Colorway');
-    expect(markup).toContain('Appearance');
+    expect(markup).toContain('Display');
+    expect(markup).toContain('Auto → Desktop');
     expect(markup).toContain('Command Gold');
     expect(markup).toContain('Indigo Command');
     expect(markup).not.toContain('Matrix Green');
-    expect(markup).toContain('Equipment faceplate');
+    expect(markup).toContain('Utility A');
+    expect(markup).toContain('Operating state');
+    expect(markup).not.toContain('Inspection detail');
     expect(markup).toContain('Automation');
     expect(markup).toContain('Active alarms');
     expect(markup).toContain('Failure injection');
     expect(markup).toContain('Paused');
     expect(markup).toContain('00:00:00');
     expect(markup).toContain('0 Active');
+    expect(markup).not.toContain('Resolved:');
+    expect(markup).not.toContain('Active: full');
+    expect(markup).not.toContain('EMMA');
+    expect(markup).not.toContain('Appearance');
+    expect(markup).not.toContain('Light');
+    expect(markup).not.toContain('System');
     expect(markup).not.toContain('Paused · electrical kernel');
     expect(markup).toContain('Electrical simulation initialized');
     expect(markup).toContain('Utility loss');

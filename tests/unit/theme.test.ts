@@ -24,27 +24,23 @@ describe('neutral theme catalog', () => {
     ]);
   });
 
-  it('defaults a new installation to Command Gold Dark', () => {
+  it('defaults a new installation to the Command Gold dark colorway', () => {
     expect(defaultColorway).toBe('command-gold');
     expect(defaultAppearancePreference).toBe('dark');
   });
 
-  it('resolves every colorway with light, dark, and system appearance preferences', () => {
+  it('resolves every selectable colorway to the dark appearance', () => {
     for (const colorway of colorwayDefinitions) {
       expect(isColorwayId(colorway.id)).toBe(true);
-      expect(resolveTheme(colorway.id, 'light', false)).toEqual({
-        colorway: getColorwayDefinition(colorway.id),
-        appearance: 'light',
-      });
-      expect(resolveTheme(colorway.id, 'dark', true)).toEqual({
+      expect(resolveTheme(colorway.id)).toEqual({
         colorway: getColorwayDefinition(colorway.id),
         appearance: 'dark',
       });
-      expect(resolveTheme(colorway.id, 'system', true).appearance).toBe('light');
-      expect(resolveTheme(colorway.id, 'system', false).appearance).toBe('dark');
     }
 
-    expect(isAppearancePreference('system')).toBe(true);
+    expect(isAppearancePreference('dark')).toBe(true);
+    expect(isAppearancePreference('light')).toBe(false);
+    expect(isAppearancePreference('system')).toBe(false);
     expect(isAppearancePreference('not-an-appearance')).toBe(false);
   });
 });

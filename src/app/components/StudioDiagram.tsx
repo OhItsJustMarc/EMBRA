@@ -31,9 +31,48 @@ const diagramHeight = 680;
 const nodeWidth = 168;
 const nodeHeight = 154;
 const labelHeight = 96;
-const minZoom = 0.86;
+const defaultFitZoom = 0.86;
+const electricalFitZoom = 0.94;
 const maxZoom = 1.5;
 const zoomIncrement = 0.16;
+
+interface DiagramViewBounds {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const fullDiagramBounds: DiagramViewBounds = {
+  x: 0,
+  y: 0,
+  width: diagramWidth,
+  height: diagramHeight,
+};
+
+/**
+ * The fixed electrical geometry occupies a narrower engineering envelope than
+ * the shared canvas. Tightening only its resting viewport gives the one-line
+ * the priority it needs without moving a symbol or changing topology.
+ */
+const electricalViewBounds: DiagramViewBounds = {
+  x: 34,
+  y: -14,
+  width: 1204,
+  height: 642,
+};
+
+/**
+ * The mechanical train occupies the lower, process-focused portion of the
+ * shared canvas. Its resting view removes unused upper-canvas space while
+ * retaining the complete fixed P&ID, including both header labels.
+ */
+const mechanicalViewBounds: DiagramViewBounds = {
+  x: 0,
+  y: 112,
+  width: 1280,
+  height: 568,
+};
 
 const electricalLayout: Readonly<Record<string, NodePlacement>> = {
   'CRITICAL-BUS-A': { x: 620, y: 122, width: 168, height: 450 },
@@ -54,7 +93,7 @@ const mechanicalLayout: Readonly<Record<string, NodePlacement>> = {
   'CHW-VALVE-1': { x: 950, y: 185 },
   'CRAH-1': { x: 1060, y: 345 },
   'CHWP-1': { x: 230, y: 285 },
-  'MECH-DIST': { x: 30, y: 235 },
+  'MECH-DIST': { x: 30, y: 285 },
 };
 
 const diagramLegend = [
@@ -65,6 +104,9 @@ const diagramLegend = [
   ['alarm', 'Alarm / trip'],
   ['unavailable', 'Unavailable'],
 ] as const;
+
+const motionGuidance =
+  'Moving markers show an energized path or confirmed flow; static emphasis remains when paused or Motion is Off.';
 
 function handleNodeKeyDown(
   event: KeyboardEvent<SVGGElement>,
@@ -500,7 +542,7 @@ function MechanicalPipes({
   const connections = connectionById(studio);
   return (
     <g className="mechanical-pipes" aria-hidden="true">
-      <path className="control-signal" d="M 156 351 H 190 V 401 H 272" />
+      <path className="control-signal" d="M 198 401 H 282" />
       <ConnectionPath
         connection={connections.get('pump-chiller')}
         d="M 356 401 H 522"
@@ -543,13 +585,19 @@ function MechanicalPipes({
         simulationStatus={simulationStatus}
         motionMode={motionMode}
       />
-      <text className="pipe-label" x="755" y="164">
-        CHILLED-WATER SUPPLY
-      </text>
-      <text className="pipe-label" x="755" y="660">
-        CHILLED-WATER RETURN
-      </text>
-      <text className="control-signal-label" x="90" y="335">
+      <g className="pipe-header-label" data-pipe-header="supply">
+        <line className="pipe-label-rule" x1="726" x2="882" y1="171" y2="171" />
+        <text className="pipe-label" x="804" y="164" textAnchor="middle">
+          CHILLED-WATER SUPPLY
+        </text>
+      </g>
+      <g className="pipe-header-label" data-pipe-header="return">
+        <line className="pipe-label-rule" x1="726" x2="882" y1="649" y2="649" />
+        <text className="pipe-label" x="804" y="660" textAnchor="middle">
+          CHILLED-WATER RETURN
+        </text>
+      </g>
+      <text className="control-signal-label" x="205" y="390">
         POWER
       </text>
     </g>
@@ -568,10 +616,23 @@ export function StudioDiagram({
   const [zoom, setZoom] = useState(1);
   const viewportRef = useRef<HTMLDivElement>(null);
   const previousInspectorCollapsed = useRef(inspectorCollapsed);
-  const viewWidth = diagramWidth / zoom;
-  const viewHeight = diagramHeight / zoom;
-  const viewX = (diagramWidth - viewWidth) / 2;
-  const viewY = (diagramHeight - viewHeight) / 2;
+  const viewIntent = useRef<'fit' | 'manual'>('fit');
+  const viewBounds =
+    studio.id === 'electrical'
+      ? electricalViewBounds
+      : studio.id === 'mechanical'
+        ? mechanicalViewBounds
+        : fullDiagramBounds;
+  const fitZoom =
+    studio.id === 'electrical'
+      ? electricalFitZoom
+      : studio.id === 'mechanical'
+        ? 0.94
+        : defaultFitZoom;
+  const viewWidth = viewBounds.width / zoom;
+  const viewHeight = viewBounds.height / zoom;
+  const viewX = viewBounds.x + (viewBounds.width - viewWidth) / 2;
+  const viewY = viewBounds.y + (viewBounds.height - viewHeight) / 2;
   const markerId = `${studio.id}-flow-arrow`;
 
   useEffect(() => {
@@ -580,30 +641,52 @@ export function StudioDiagram({
     }
     previousInspectorCollapsed.current = inspectorCollapsed;
 
+    if (viewIntent.current === 'manual') {
+      return;
+    }
+
     const frame = window.requestAnimationFrame(() => {
-      setZoom(minZoom);
+      setZoom(fitZoom);
       viewportRef.current?.scrollTo({ left: 0, top: 0, behavior: 'auto' });
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [inspectorCollapsed]);
+  }, [fitZoom, inspectorCollapsed]);
 
   const resetPan = (): void => {
     viewportRef.current?.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
   };
 
   const handleFitView = (): void => {
-    setZoom(minZoom);
+    viewIntent.current = 'fit';
+    setZoom(fitZoom);
     resetPan();
   };
 
   const handleResetView = (): void => {
+    viewIntent.current = 'fit';
     setZoom(1);
     resetPan();
   };
 
+  const handleZoomIn = (): void => {
+    viewIntent.current = 'manual';
+    setZoom((currentZoom) => Math.min(maxZoom, currentZoom + zoomIncrement));
+  };
+
+  const handleZoomOut = (): void => {
+    setZoom((currentZoom) => {
+      const nextZoom = Math.max(fitZoom, currentZoom - zoomIncrement);
+      viewIntent.current = nextZoom === fitZoom ? 'fit' : 'manual';
+      return nextZoom;
+    });
+  };
+
   return (
-    <section className="diagram-panel" aria-labelledby="diagram-heading">
+    <section
+      className={`diagram-panel diagram-panel--${studio.id}`}
+      aria-labelledby="diagram-heading"
+    >
       <div className="diagram-panel__toolbar" data-interaction-mode={interactionMode}>
         <div className="diagram-panel__title-group">
           <p className="technical-label">
@@ -619,7 +702,7 @@ export function StudioDiagram({
             type="button"
             data-primary-target
             aria-label="Zoom in schematic"
-            onClick={() => setZoom((currentZoom) => Math.min(maxZoom, currentZoom + zoomIncrement))}
+            onClick={handleZoomIn}
           >
             Zoom In
           </button>
@@ -627,7 +710,7 @@ export function StudioDiagram({
             type="button"
             data-primary-target
             aria-label="Zoom out schematic"
-            onClick={() => setZoom((currentZoom) => Math.max(minZoom, currentZoom - zoomIncrement))}
+            onClick={handleZoomOut}
           >
             Zoom Out
           </button>
@@ -646,10 +729,16 @@ export function StudioDiagram({
             </li>
           ))}
         </ul>
-        <p>
-          Moving markers show an energized path or confirmed flow; static emphasis remains when
-          paused or Motion is Off.
-        </p>
+        <span
+          className="diagram-motion-help"
+          role="img"
+          aria-label={motionGuidance}
+          title={motionGuidance}
+          data-testid={`${studio.id}-motion-guidance`}
+        >
+          <span aria-hidden="true">i</span>
+          <span className="visually-hidden">{motionGuidance}</span>
+        </span>
       </div>
 
       <div

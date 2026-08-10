@@ -2,17 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { EquipmentFaceplate } from '@/app/components/EquipmentFaceplate';
 import { DisplayPreferences } from '@/app/components/DisplayPreferences';
-import { EmmaBrand } from '@/app/components/EmmaBrand';
 import { ScenarioPanel } from '@/app/components/ScenarioPanel';
 import { StudioDiagram } from '@/app/components/StudioDiagram';
 import { ThemeSelector } from '@/app/components/ThemeSelector';
-import { mediaQueryMatches } from '@/app/browserCapabilities';
 import { useDisplayPreferences } from '@/app/displayPreferences';
 import { getEquipmentToneLabel } from '@/app/hmiPresentation';
 import { getEquipment, mockStudios, type StudioId } from '@/app/mockStudio';
 import { useStudioPreferences } from '@/app/useStudioPreferences';
 import { useSimulationRunner } from '@/app/useSimulationRunner';
-import { resolveTheme } from '@/app/theme';
 import { useThemePreference } from '@/app/useThemePreference';
 import {
   createFacilityKernel,
@@ -74,8 +71,7 @@ function simulationTime(timeMs: number): string {
 export function App(): React.JSX.Element {
   const { activeStudio, selectedEquipmentId, selectEquipment, selectStudio } =
     useStudioPreferences();
-  const { colorway, setColorway, appearancePreference, setAppearancePreference } =
-    useThemePreference();
+  const { colorway, setColorway } = useThemePreference();
   const {
     motionPreference,
     motionMode,
@@ -126,12 +122,6 @@ export function App(): React.JSX.Element {
   const recentEventTitle = timeline.at(-1)?.title ?? 'No event yet';
   const timelineScrollRef = useRef<HTMLOListElement | null>(null);
   const timelineAtLatestRef = useRef(true);
-  const resolvedTheme = resolveTheme(
-    colorway,
-    appearancePreference,
-    mediaQueryMatches('(prefers-color-scheme: light)'),
-  );
-
   useSimulationRunner({
     active: electricalState.clock.status === 'running',
     speed: electricalState.clock.speed,
@@ -412,110 +402,107 @@ export function App(): React.JSX.Element {
       </a>
 
       <header className="hmi-header" aria-label="Facility header">
-        <div className="hmi-header__identity">
-          <EmmaBrand appearance={resolvedTheme.appearance} />
-          <div className="hmi-header__identity-context">
-            <h1>Critical Facilities Lab</h1>
+        <div className="hmi-header__operations" data-testid="header-operations">
+          <div className="hmi-header__readouts" aria-label="Training session status">
+            <div>
+              <span>View</span>
+              <strong data-testid="header-studio">{studio.name}</strong>
+            </div>
+            <div>
+              <span>Mode</span>
+              <strong>Training</strong>
+            </div>
+            <div className="simulation-state-readout">
+              <span>Simulation</span>
+              <strong
+                aria-label="Shared facility kernel simulation status"
+                aria-describedby="simulation-status-guidance"
+                data-testid="simulation-status"
+              >
+                {electricalState.clock.status === 'running' ? 'Running' : 'Paused'}
+              </strong>
+              <p id="simulation-status-guidance" className="visually-hidden">
+                {electricalState.clock.status === 'running'
+                  ? `Advancing shared simulation time in exact ${electricalState.clock.speed}s ticks.`
+                  : `Timers are paused. Run advances time; Step advances exactly ${electricalState.clock.speed}s.`}
+              </p>
+            </div>
+            <div>
+              <span>Time</span>
+              <strong data-testid="simulation-time">
+                {simulationTime(electricalState.clock.currentTimeMs)}
+              </strong>
+            </div>
+            <div className="alarm-summary-readout">
+              <span>Alarms</span>
+              <strong data-testid="header-alarm-count">
+                {
+                  (Object.values(electricalState.alarms) as ElectricalAlarmRuntime[]).filter(
+                    (alarm) => alarm.active,
+                  ).length
+                }{' '}
+                Active
+              </strong>
+            </div>
           </div>
-        </div>
-        <div className="hmi-header__readouts" aria-label="Training session status">
-          <div>
-            <span>View</span>
-            <strong data-testid="header-studio">{studio.name}</strong>
-          </div>
-          <div>
-            <span>Mode</span>
-            <strong>Training</strong>
-          </div>
-          <div className="simulation-state-readout">
-            <span>Simulation</span>
-            <strong
-              aria-label="Shared facility kernel simulation status"
-              aria-describedby="simulation-status-guidance"
-            >
-              {electricalState.clock.status === 'running' ? 'Running' : 'Paused'}
-            </strong>
-            <p id="simulation-status-guidance" className="visually-hidden">
-              {electricalState.clock.status === 'running'
-                ? `Advancing shared simulation time in exact ${electricalState.clock.speed}s ticks.`
-                : `Timers are paused. Run advances time; Step advances exactly ${electricalState.clock.speed}s.`}
-            </p>
-          </div>
-          <div>
-            <span>Time</span>
-            <strong data-testid="simulation-time">
-              {simulationTime(electricalState.clock.currentTimeMs)}
-            </strong>
-          </div>
-          <div className="alarm-summary-readout">
-            <span>Alarms</span>
-            <strong>
-              {
-                (Object.values(electricalState.alarms) as ElectricalAlarmRuntime[]).filter(
-                  (alarm) => alarm.active,
-                ).length
-              }{' '}
-              Active
-            </strong>
-          </div>
-        </div>
-        <div className="hmi-header__display-controls">
-          <ThemeSelector
-            colorway={colorway}
-            appearancePreference={appearancePreference}
-            resolvedAppearance={resolvedTheme.appearance}
-            onColorwayChange={setColorway}
-            onAppearanceChange={setAppearancePreference}
-          />
-          <DisplayPreferences
-            motionPreference={motionPreference}
-            motionMode={motionMode}
-            onMotionChange={setMotionPreference}
-            interactionPreference={interactionPreference}
-            interactionMode={interactionMode}
-            onInteractionChange={setInteractionPreference}
-          />
-        </div>
-        <div className="run-controls" aria-label="Simulation run controls">
-          {runControls.map((control) => (
+          <div className="run-controls" aria-label="Simulation run controls">
+            {runControls.map((control) => (
+              <button
+                key={control}
+                className="run-control"
+                type="button"
+                data-primary-target
+                onClick={() => {
+                  if (control === 'Run') submitCommand({ type: 'clock.start' });
+                  if (control === 'Pause') submitCommand({ type: 'clock.pause' });
+                  if (control === 'Step') {
+                    if (electricalState.clock.status === 'running') {
+                      submitCommand({ type: 'clock.pause' });
+                    }
+                    submitCommand({
+                      type: 'clock.step',
+                      durationMs: 1_000 * electricalState.clock.speed,
+                    });
+                  }
+                  if (control === 'Reset') submitCommand({ type: 'simulation.reset' });
+                }}
+              >
+                {control}
+              </button>
+            ))}
             <button
-              key={control}
               className="run-control"
               type="button"
               data-primary-target
-              onClick={() => {
-                if (control === 'Run') submitCommand({ type: 'clock.start' });
-                if (control === 'Pause') submitCommand({ type: 'clock.pause' });
-                if (control === 'Step') {
-                  if (electricalState.clock.status === 'running') {
-                    submitCommand({ type: 'clock.pause' });
-                  }
-                  submitCommand({
-                    type: 'clock.step',
-                    durationMs: 1_000 * electricalState.clock.speed,
-                  });
-                }
-                if (control === 'Reset') submitCommand({ type: 'simulation.reset' });
-              }}
+              aria-label={`Simulation speed ${electricalState.clock.speed}×`}
+              onClick={() =>
+                submitCommand({
+                  type: 'clock.set-speed',
+                  speed:
+                    electricalState.clock.speed === 1
+                      ? 2
+                      : electricalState.clock.speed === 2
+                        ? 4
+                        : 1,
+                })
+              }
             >
-              {control}
+              {electricalState.clock.speed}×
             </button>
-          ))}
-          <button
-            className="run-control"
-            type="button"
-            data-primary-target
-            aria-label={`Simulation speed ${electricalState.clock.speed}×`}
-            onClick={() =>
-              submitCommand({
-                type: 'clock.set-speed',
-                speed:
-                  electricalState.clock.speed === 1 ? 2 : electricalState.clock.speed === 2 ? 4 : 1,
-              })
-            }
-          >
-            {electricalState.clock.speed}×
-          </button>
+          </div>
+        </div>
+        <div className="hmi-header__utility" data-testid="display-utility-row">
+          <p className="hmi-header__utility-label technical-label">Display</p>
+          <div className="hmi-header__display-controls">
+            <ThemeSelector colorway={colorway} onColorwayChange={setColorway} />
+            <DisplayPreferences
+              motionPreference={motionPreference}
+              onMotionChange={setMotionPreference}
+              interactionPreference={interactionPreference}
+              interactionMode={interactionMode}
+              onInteractionChange={setInteractionPreference}
+            />
+          </div>
         </div>
       </header>
 
@@ -547,7 +534,7 @@ export function App(): React.JSX.Element {
 
         <main id="workspace" className="hmi-workspace" tabIndex={-1}>
           <div
-            className={`workspace-grid${
+            className={`workspace-grid workspace-grid--${activeStudio}${
               inspectorCollapsed ? ' workspace-grid--inspector-collapsed' : ''
             }`}
           >
@@ -581,7 +568,10 @@ export function App(): React.JSX.Element {
               onReset={() => submitCommand({ type: 'simulation.reset' })}
               onExport={exportScenarioLog}
             />
-            <section className="operations-panel" aria-labelledby="automation-heading">
+            <section
+              className="operations-panel operations-panel--automation"
+              aria-labelledby="automation-heading"
+            >
               <div className="panel-heading">
                 <div>
                   <p className="technical-label">Automation</p>
@@ -589,12 +579,12 @@ export function App(): React.JSX.Element {
                 </div>
                 <span className="panel-status">Live</span>
               </div>
-              <dl className="compact-data-list">
-                <div>
+              <dl className="compact-data-list automation-readouts">
+                <div className="automation-readouts__controller">
                   <dt>Controller</dt>
                   <dd>{selectedEquipment.controller}</dd>
                 </div>
-                <div>
+                <div className="automation-readouts__active-step">
                   <dt>Active step</dt>
                   <dd>
                     {isElectrical
@@ -609,15 +599,23 @@ export function App(): React.JSX.Element {
               </dl>
             </section>
 
-            <section className="operations-panel" aria-labelledby="alarms-heading">
+            <section
+              className="operations-panel operations-panel--alarms"
+              aria-labelledby="alarms-heading"
+            >
               <div className="panel-heading">
                 <div>
                   <p className="technical-label">Alarm summary</p>
                   <h2 id="alarms-heading">Active alarms</h2>
                 </div>
-                <span className="alarm-count">{activeAlarms.length}</span>
+                <span className="alarm-count">{activeAlarms.length} active</span>
               </div>
-              <ul className="alarm-list" aria-live="polite">
+              <ul
+                className={`alarm-list ${activeAlarms.length === 0 ? 'alarm-list--clear' : 'alarm-list--active'}`}
+                data-testid="active-alarm-list"
+                aria-live="polite"
+                tabIndex={activeAlarms.length > 0 ? 0 : undefined}
+              >
                 {activeAlarms.length === 0 ? (
                   <li>
                     <div>
@@ -627,50 +625,59 @@ export function App(): React.JSX.Element {
                   </li>
                 ) : (
                   activeAlarms.map((alarm) => (
-                    <li key={alarm.title}>
-                      <span
-                        className={`alarm-severity alarm-severity--${alarm.severity.toLowerCase()}`}
-                      >
-                        {alarm.severity}
-                      </span>
-                      <div>
+                    <li className="alarm-row" key={alarm.id} data-testid={`alarm-row-${alarm.id}`}>
+                      <div className="alarm-row__identity">
+                        <span
+                          className={`alarm-severity alarm-severity--${alarm.severity.toLowerCase()}`}
+                        >
+                          {alarm.severity}
+                        </span>
+                        {alarm.source !== undefined && (
+                          <span className="alarm-row__source">{alarm.source}</span>
+                        )}
+                      </div>
+                      <div className="alarm-row__content">
                         <strong>{alarm.title}</strong>
                         <p>{alarm.detail}</p>
+                      </div>
+                      <div className="alarm-row__action">
+                        <span data-state={alarm.acknowledged ? 'acknowledged' : 'unacknowledged'}>
+                          <span>Active </span>
+                          <span>{alarm.acknowledged ? 'Acknowledged' : 'Unacknowledged'}</span>
+                        </span>
+                        {!alarm.acknowledged && (
+                          <button
+                            type="button"
+                            data-primary-target
+                            onClick={() =>
+                              submitCommand({ type: 'alarm.acknowledge', alarmId: alarm.id })
+                            }
+                          >
+                            Acknowledge
+                          </button>
+                        )}
                       </div>
                     </li>
                   ))
                 )}
               </ul>
-              {activeAlarms.length > 0 && (
-                <div
-                  className="equipment-command-controls"
-                  aria-label="Alarm acknowledgement controls"
-                >
-                  {(Object.values(electricalState.alarms) as ElectricalAlarmRuntime[])
-                    .filter((alarm) => alarm.active && !alarm.acknowledged)
-                    .map((alarm) => (
-                      <button
-                        key={alarm.id}
-                        type="button"
-                        data-primary-target
-                        onClick={() =>
-                          submitCommand({ type: 'alarm.acknowledge', alarmId: alarm.id })
-                        }
-                      >
-                        Acknowledge {alarm.title}
-                      </button>
-                    ))}
-                </div>
-              )}
             </section>
 
-            <section className="operations-panel" aria-labelledby="timeline-heading">
+            <section
+              className="operations-panel operations-panel--timeline"
+              aria-labelledby="timeline-heading"
+            >
               <div className="panel-heading">
                 <div>
                   <p className="technical-label">Event log</p>
                   <h2 id="timeline-heading">Event timeline</h2>
                 </div>
                 <span className="panel-status">Live</span>
+              </div>
+              <div className="timeline-columns" aria-hidden="true">
+                <span>Time</span>
+                <span>Event</span>
+                <span>Source / State</span>
               </div>
               <ol
                 ref={timelineScrollRef}
@@ -685,8 +692,9 @@ export function App(): React.JSX.Element {
                 {timeline.map((item, index) => (
                   <li key={item.id ?? `${item.time}-${item.title}-${index}`}>
                     <time>{item.time}</time>
-                    <div>
-                      <strong>{item.title}</strong>
+                    <strong className="timeline-event__title">{item.title}</strong>
+                    <div className="timeline-event__context">
+                      <span>{isElectrical ? 'Electrical' : 'Mechanical'}</span>
                       <p>{item.detail}</p>
                     </div>
                   </li>
@@ -743,9 +751,7 @@ export function App(): React.JSX.Element {
           </section>
         </main>
       </div>
-      <footer className="release-footer" aria-label="Application release identity">
-        <strong>EMMA MVP 0.1</strong>
-        <span>Electrical &amp; Mechanical Mastery Application</span>
+      <footer className="release-footer" aria-label="Application release status">
         <span>Offline training release candidate</span>
       </footer>
     </div>

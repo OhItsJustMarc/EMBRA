@@ -36,6 +36,7 @@ export function EquipmentFaceplate({
   commandStatus,
 }: EquipmentFaceplateProps): React.JSX.Element {
   const toneLabel = getEquipmentToneLabel(equipment);
+  const primaryState = equipment.status.toLocaleUpperCase();
   const [activeTab, setActiveTab] = useState<FaceplateTab>('overview');
   const toggleReference = useRef<HTMLButtonElement>(null);
   const tabReferences = useRef<Partial<Record<FaceplateTab, HTMLButtonElement | null>>>({});
@@ -102,10 +103,22 @@ export function EquipmentFaceplate({
       ) : (
         <>
           <div className="faceplate-header">
-            <div>
-              <p className="technical-label">Equipment faceplate</p>
-              <h2 id="inspector-heading">Inspection detail</h2>
+            <div className="faceplate-identity faceplate-identity--header">
+              <span className="equipment-tag" data-testid="inspector-equipment-tag">
+                {getEquipmentTag(equipment)}
+              </span>
+              <h2 data-testid="inspector-equipment-name" id="inspector-heading" aria-live="polite">
+                {equipment.name}
+              </h2>
+              <p data-testid="inspector-equipment-type">{equipment.kind}</p>
             </div>
+            <span
+              className={`faceplate-primary-state faceplate-primary-state--${equipment.tone}`}
+              data-testid="inspector-primary-state"
+            >
+              <span aria-hidden="true" />
+              {primaryState}
+            </span>
             <button
               ref={toggleReference}
               className="faceplate-toggle"
@@ -120,18 +133,14 @@ export function EquipmentFaceplate({
             </button>
           </div>
 
-          <div className="faceplate-summary">
-            <div className="faceplate-identity">
-              <span className="equipment-tag">{getEquipmentTag(equipment)}</span>
-              <p>{equipment.kind}</p>
-              <h3 data-testid="inspector-equipment-name" aria-live="polite" title={equipment.name}>
-                {equipment.name}
-              </h3>
-              <span className={`state-readout state-readout--${equipment.tone}`}>
-                {toneLabel} · {equipment.status}
-              </span>
-            </div>
+          <div className="faceplate-operating-state" data-testid="faceplate-operating-state">
+            <span className="technical-label">Operating state</span>
+            <strong className={`state-readout state-readout--${equipment.tone}`}>
+              {toneLabel} · {primaryState}
+            </strong>
+          </div>
 
+          <div className="faceplate-summary">
             <div
               className="faceplate-tabs"
               role="tablist"
@@ -184,34 +193,55 @@ export function EquipmentFaceplate({
             >
               <section className="faceplate-section" aria-labelledby="faceplate-status-heading">
                 <h3 id="faceplate-status-heading">Status</h3>
-                <dl className="faceplate-data-grid">
+                <dl className="faceplate-state-matrix" data-testid="faceplate-state-matrix">
                   <div>
                     <dt>Commanded</dt>
-                    <dd>{equipment.commandedState ?? 'Not applicable'}</dd>
+                    <dd
+                      className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
+                    >
+                      {equipment.commandedState ?? 'Not applicable'}
+                    </dd>
                   </div>
                   <div>
                     <dt>Physical</dt>
-                    <dd>{equipment.physicalState ?? equipment.status}</dd>
+                    <dd
+                      className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
+                    >
+                      {equipment.physicalState ?? equipment.status}
+                    </dd>
                   </div>
                   <div>
                     <dt>Indicated</dt>
-                    <dd>{equipment.indicatedState ?? equipment.status}</dd>
+                    <dd
+                      className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
+                    >
+                      {equipment.indicatedState ?? equipment.status}
+                    </dd>
                   </div>
                   <div>
                     <dt>Controller observed</dt>
-                    <dd>{equipment.controllerObservedState ?? 'Mock display'}</dd>
+                    <dd
+                      className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
+                    >
+                      {equipment.controllerObservedState ?? 'Mock display'}
+                    </dd>
                   </div>
-                  <div className="faceplate-data-grid__wide">
+                </dl>
+                <dl
+                  className="faceplate-status-details key-value-list key-value-list--prose"
+                  data-testid="faceplate-status-details"
+                >
+                  <div>
                     <dt>Control mode</dt>
                     <dd>{equipment.mode}</dd>
                   </div>
-                  <div className="faceplate-data-grid__wide">
+                  <div>
                     <dt>Location / type</dt>
                     <dd>
                       {studio.name.replace(' Studio', '')} · {equipment.kind}
                     </dd>
                   </div>
-                  <div className="faceplate-data-grid__wide">
+                  <div>
                     <dt>Data quality</dt>
                     <dd>
                       {equipment.commandedState === undefined
@@ -227,7 +257,7 @@ export function EquipmentFaceplate({
                 aria-labelledby="faceplate-measurements-heading"
               >
                 <h3 id="faceplate-measurements-heading">Measurements</h3>
-                <dl className="faceplate-measurements">
+                <dl className="faceplate-measurements key-value-list key-value-list--numeric">
                   {equipment.readings.map((reading) => (
                     <div key={reading.label}>
                       <dt>{reading.label}</dt>
@@ -246,7 +276,7 @@ export function EquipmentFaceplate({
               hidden={activeTab !== 'interlocks'}
             >
               <h3>Controller context</h3>
-              <dl className="faceplate-context-list">
+              <dl className="faceplate-context-list key-value-list key-value-list--prose">
                 <div>
                   <dt>Controller</dt>
                   <dd>{equipment.controller}</dd>
@@ -274,7 +304,7 @@ export function EquipmentFaceplate({
               hidden={activeTab !== 'alarms'}
             >
               <h3>Alarm and event context</h3>
-              <dl className="faceplate-context-list">
+              <dl className="faceplate-context-list key-value-list key-value-list--prose">
                 <div>
                   <dt>Active alarms</dt>
                   <dd>{relatedAlarmTitle}</dd>

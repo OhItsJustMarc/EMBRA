@@ -108,21 +108,6 @@ async function expectNodesDoNotOverlap(page: Page): Promise<void> {
   expect(hasOverlap).toBe(false);
 }
 
-async function expectCurrentBrandAsset(
-  page: Page,
-  variant: 'icon' | 'wordmark',
-  appearance: 'light' | 'dark',
-): Promise<void> {
-  await expect
-    .poll(() =>
-      page
-        .getByTestId('emma-brand')
-        .locator('img')
-        .evaluate((image) => (image as HTMLImageElement).currentSrc),
-    )
-    .toMatch(new RegExp(`emma-${variant}-${appearance}\\.png$`));
-}
-
 async function runNominalTransferFromHmi(page: Page): Promise<void> {
   const timeline = page.getByTestId('timeline-scroll-region');
   const time = page.getByTestId('simulation-time');
@@ -168,38 +153,39 @@ test('serves the live Phase 5 integrated-scenario HMI from the Vite production p
 
   await expect(page.getByRole('heading', { name: 'Electrical Studio schematic' })).toBeVisible();
   await expect(page.getByTestId('colorway-selector')).toBeVisible();
-  await expect(page.getByTestId('appearance-selector')).toBeVisible();
-  await expect(page.getByText('Equipment faceplate', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('appearance-selector')).toHaveCount(0);
+  await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Utility A');
+  await expect(page.getByTestId('faceplate-operating-state')).toBeVisible();
   await expect(page.locator('[data-build-marker="phase-5-integrated-scenario"]')).toBeVisible();
-  await expect(
-    page.getByRole('contentinfo', { name: 'Application release identity' }),
-  ).toContainText('EMMA MVP 0.1');
+  await expect(page.getByRole('contentinfo', { name: 'Application release status' })).toContainText(
+    'Offline training release candidate',
+  );
+  await expect(page.getByText(/EMMA/i)).toHaveCount(0);
 });
 
-test('offers the ten neutral colorways with a separate appearance preference', async ({ page }) => {
+test('offers the ten dark colorways without an appearance preference', async ({ page }) => {
   await page.goto('/');
 
   const colorwaySelector = page.getByTestId('colorway-selector');
-  const appearanceSelector = page.getByTestId('appearance-selector');
   await expect(colorwaySelector).toHaveValue('command-gold');
-  await expect(appearanceSelector).toHaveValue('dark');
   await expect(colorwaySelector.locator('option')).toHaveCount(10);
   await expect(colorwaySelector.locator('option')).toHaveText(
     colorways.map((colorway) => colorway.label),
   );
-  await expect(appearanceSelector.locator('option')).toHaveText(['Light', 'Dark', 'System']);
+  await expect(page.getByTestId('appearance-selector')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-appearance-preference', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
 
   for (const colorway of colorways) {
     await expect(colorwaySelector.locator(`option[value="${colorway.id}"]`)).toHaveCount(1);
   }
 });
 
-test('selects every light and dark colorway, applies root attributes, and keeps operational tokens fixed', async ({
+test('selects every dark colorway, applies root attributes, and keeps operational tokens fixed', async ({
   page,
 }) => {
   await page.goto('/');
   const colorwaySelector = page.getByTestId('colorway-selector');
-  const appearanceSelector = page.getByTestId('appearance-selector');
   const initialOperationalTokens = await page.evaluate((tokenNames) => {
     const styles = getComputedStyle(document.documentElement);
     return Object.fromEntries(
@@ -209,104 +195,60 @@ test('selects every light and dark colorway, applies root attributes, and keeps 
 
   for (const colorway of colorways) {
     await colorwaySelector.selectOption(colorway.id);
+    await expect(page.locator('html')).toHaveAttribute('data-theme-family', colorway.id);
+    await expect(page.locator('html')).toHaveAttribute('data-appearance-preference', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
+    await expect(colorwaySelector).toHaveValue(colorway.id);
 
-    for (const appearance of ['light', 'dark'] as const) {
-      await appearanceSelector.selectOption(appearance);
-      await expect(page.locator('html')).toHaveAttribute('data-theme-family', colorway.id);
-      await expect(page.locator('html')).toHaveAttribute('data-appearance-preference', appearance);
-      await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', appearance);
-      await expect(colorwaySelector).toHaveValue(colorway.id);
-      await expect(appearanceSelector).toHaveValue(appearance);
+    const themeState = await page.evaluate((tokenNames) => {
+      const rootStyles = getComputedStyle(document.documentElement);
+      const resolveColor = (value: string): string => {
+        const probe = document.createElement('span');
+        probe.style.color = value;
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      };
 
-      const themeState = await page.evaluate((tokenNames) => {
-        const rootStyles = getComputedStyle(document.documentElement);
-        const resolveColor = (value: string): string => {
-          const probe = document.createElement('span');
-          probe.style.color = value;
-          document.body.append(probe);
-          const color = getComputedStyle(probe).color;
-          probe.remove();
-          return color;
-        };
+      return {
+        operationalTokens: Object.fromEntries(
+          tokenNames.map((name) => [name, rootStyles.getPropertyValue(name).trim()]),
+        ),
+        header: getComputedStyle(document.querySelector<HTMLElement>('.hmi-header')!)
+          .backgroundColor,
+        navigation: getComputedStyle(document.querySelector<HTMLElement>('.studio-navigation')!)
+          .backgroundColor,
+        inspector: getComputedStyle(document.querySelector<HTMLElement>('.equipment-faceplate')!)
+          .backgroundColor,
+        selector: getComputedStyle(
+          document.querySelector<HTMLSelectElement>('#colorway-preference')!,
+        ).backgroundColor,
+        controls: getComputedStyle(
+          document.querySelector<HTMLButtonElement>('.diagram-controls button')!,
+        ).backgroundColor,
+        viewport: getComputedStyle(document.querySelector<HTMLElement>('.diagram-viewport')!)
+          .backgroundColor,
+        canvasFill: getComputedStyle(document.querySelector<SVGRectElement>('.schematic-canvas')!)
+          .fill,
+        surfaceOne: resolveColor(rootStyles.getPropertyValue('--surface-1')),
+        surfaceThree: resolveColor(rootStyles.getPropertyValue('--surface-3')),
+        diagramBackground: resolveColor(rootStyles.getPropertyValue('--diagram-background')),
+      };
+    }, operationalTokenNames);
 
-        return {
-          operationalTokens: Object.fromEntries(
-            tokenNames.map((name) => [name, rootStyles.getPropertyValue(name).trim()]),
-          ),
-          header: getComputedStyle(document.querySelector<HTMLElement>('.hmi-header')!)
-            .backgroundColor,
-          navigation: getComputedStyle(document.querySelector<HTMLElement>('.studio-navigation')!)
-            .backgroundColor,
-          inspector: getComputedStyle(document.querySelector<HTMLElement>('.equipment-faceplate')!)
-            .backgroundColor,
-          selector: getComputedStyle(
-            document.querySelector<HTMLSelectElement>('#colorway-preference')!,
-          ).backgroundColor,
-          controls: getComputedStyle(
-            document.querySelector<HTMLButtonElement>('.diagram-controls button')!,
-          ).backgroundColor,
-          viewport: getComputedStyle(document.querySelector<HTMLElement>('.diagram-viewport')!)
-            .backgroundColor,
-          canvasFill: getComputedStyle(document.querySelector<SVGRectElement>('.schematic-canvas')!)
-            .fill,
-          surfaceOne: resolveColor(rootStyles.getPropertyValue('--surface-1')),
-          surfaceThree: resolveColor(rootStyles.getPropertyValue('--surface-3')),
-          diagramBackground: resolveColor(rootStyles.getPropertyValue('--diagram-background')),
-        };
-      }, operationalTokenNames);
-
-      expect(themeState.operationalTokens).toEqual(initialOperationalTokens);
-      expect(themeState.header).toBe(themeState.surfaceOne);
-      expect(themeState.navigation).toBe(themeState.surfaceOne);
-      expect(themeState.inspector).toBe(themeState.surfaceOne);
-      expect(themeState.selector).toBe(themeState.surfaceThree);
-      expect(themeState.controls).toBe(themeState.surfaceThree);
-      expect(themeState.viewport).toBe(themeState.diagramBackground);
-      expect(themeState.canvasFill).toBe(themeState.diagramBackground);
-    }
+    expect(themeState.operationalTokens).toEqual(initialOperationalTokens);
+    expect(themeState.header).toBe(themeState.surfaceOne);
+    expect(themeState.navigation).toBe(themeState.surfaceOne);
+    expect(themeState.inspector).toBe(themeState.surfaceOne);
+    expect(themeState.selector).toBe(themeState.surfaceThree);
+    expect(themeState.controls).toBe(themeState.surfaceThree);
+    expect(themeState.viewport).toBe(themeState.diagramBackground);
+    expect(themeState.canvasFill).toBe(themeState.diagramBackground);
   }
 });
 
-test('selects transparent header branding from resolved appearance independently of colorway', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('/');
-  const colorwaySelector = page.getByTestId('colorway-selector');
-  const appearanceSelector = page.getByTestId('appearance-selector');
-  const brand = page.getByTestId('emma-brand');
-
-  for (const colorway of colorways) {
-    await colorwaySelector.selectOption(colorway.id);
-    for (const appearance of ['light', 'dark'] as const) {
-      await appearanceSelector.selectOption(appearance);
-      await expect(brand).toHaveAttribute('data-brand-appearance', appearance);
-      await expectCurrentBrandAsset(page, 'wordmark', appearance);
-    }
-  }
-
-  await page.emulateMedia({ colorScheme: 'light' });
-  await appearanceSelector.selectOption('system');
-  await expect(brand).toHaveAttribute('data-brand-appearance', 'light');
-  await expectCurrentBrandAsset(page, 'wordmark', 'light');
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(brand).toHaveAttribute('data-brand-appearance', 'dark');
-  await expectCurrentBrandAsset(page, 'wordmark', 'dark');
-
-  for (const [colorway, appearance] of [
-    ['polar-crystal', 'light'],
-    ['command-gold', 'dark'],
-    ['crimson-steel', 'dark'],
-    ['neon-pulse', 'light'],
-    ['indigo-command', 'dark'],
-  ] as const) {
-    await colorwaySelector.selectOption(colorway);
-    await appearanceSelector.selectOption(appearance);
-    await page.screenshot({ path: testInfo.outputPath(`emma-${colorway}-${appearance}.png`) });
-  }
-});
-
-test('keeps the EMMA header brand proportional, non-overlapping, and state-safe across its fallback', async ({
+test('keeps the unbranded header compact without changing live operational state', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1920, height: 1200 });
@@ -316,144 +258,86 @@ test('keeps the EMMA header brand proportional, non-overlapping, and state-safe 
   const path = page.locator('[data-connection-id="utility-main"]');
   await expect(path).toHaveAttribute('data-motion-state', 'active');
 
-  const geometry = await page.evaluate(() => {
-    const brand = document.querySelector<HTMLElement>('[data-testid="emma-brand"]');
-    const image = brand?.querySelector<HTMLImageElement>('img');
-    const readouts = document.querySelector<HTMLElement>('.hmi-header__readouts');
-    const selectors = [
-      document.querySelector<HTMLElement>('#appearance-preference'),
-      document.querySelector<HTMLElement>('#motion-preference'),
-      document.querySelector<HTMLElement>('#interaction-preference'),
-      ...Array.from(document.querySelectorAll<HTMLElement>('.run-controls button')),
-    ];
-    if (
-      brand === null ||
-      image == null ||
-      readouts === null ||
-      selectors.some((node) => node === null)
-    ) {
-      throw new Error('The required header brand or operational controls are missing.');
+  const geometry = await page.locator('.hmi-header').evaluate((header) => {
+    const readouts = header.querySelector<HTMLElement>('.hmi-header__readouts');
+    const controls = Array.from(
+      header.querySelectorAll<HTMLElement>('select, .run-controls button'),
+    );
+    if (readouts === null || controls.length === 0) {
+      throw new Error('The required operational header controls are missing.');
     }
-    const brandBounds = brand.getBoundingClientRect();
-    const overlaps = (candidate: HTMLElement): boolean => {
-      const bounds = candidate.getBoundingClientRect();
-      return (
-        brandBounds.left < bounds.right &&
-        brandBounds.right > bounds.left &&
-        brandBounds.top < bounds.bottom &&
-        brandBounds.bottom > bounds.top
-      );
-    };
-    const imageBounds = image.getBoundingClientRect();
+    const headerBounds = header.getBoundingClientRect();
 
     return {
-      appearance: brand.dataset.brandAppearance,
-      source: image.currentSrc,
-      objectFit: getComputedStyle(image).objectFit,
-      imageRatio: imageBounds.width / imageBounds.height,
-      intrinsicRatio: image.naturalWidth / image.naturalHeight,
-      brandInsideHeader: brandBounds.top >= 0 && brandBounds.bottom <= window.innerHeight,
-      overlapsReadouts: overlaps(readouts),
-      overlapsControls: selectors.map((selector) => overlaps(selector!)),
+      hasBrand: header.querySelector('[data-testid="emma-brand"], .hmi-header__identity') !== null,
+      text: header.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      controlsInHeader: controls.every((control) => {
+        const bounds = control.getBoundingClientRect();
+        return bounds.left >= headerBounds.left && bounds.right <= headerBounds.right;
+      }),
       noPageOverflow: document.documentElement.scrollWidth <= window.innerWidth,
     };
   });
 
-  expect(geometry.appearance).toBe('dark');
-  expect(geometry.source).toMatch(/emma-wordmark-dark\.png$/);
-  expect(geometry.objectFit).toBe('contain');
-  expect(Math.abs(geometry.imageRatio - geometry.intrinsicRatio)).toBeLessThanOrEqual(0.1);
-  expect(geometry.brandInsideHeader).toBe(true);
-  expect(geometry.overlapsReadouts).toBe(false);
-  expect(geometry.overlapsControls.every((overlap) => !overlap)).toBe(true);
+  expect(geometry.hasBrand).toBe(false);
+  expect(geometry.text).not.toMatch(
+    /EMMA|Critical Facilities Lab|Electrical & Mechanical Mastery/i,
+  );
+  expect(geometry.controlsInHeader).toBe(true);
   expect(geometry.noPageOverflow).toBe(true);
   await page.getByTestId('interaction-selector').selectOption('touch');
-  await page.screenshot({
-    path: testInfo.outputPath('emma-header-dark-wordmark-touch-1920x1200.png'),
-  });
-
-  const beforeAppearanceChange = await page.getByTestId('emma-brand').boundingBox();
-  await page.getByTestId('appearance-selector').selectOption('light');
-  await expect(page.getByTestId('emma-brand')).toHaveAttribute('data-brand-appearance', 'light');
-  await expectCurrentBrandAsset(page, 'wordmark', 'light');
-  const afterAppearanceChange = await page.getByTestId('emma-brand').boundingBox();
-  expect(beforeAppearanceChange).not.toBeNull();
-  expect(afterAppearanceChange).not.toBeNull();
-  expect(
-    Math.abs(beforeAppearanceChange!.width - afterAppearanceChange!.width),
-  ).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(beforeAppearanceChange!.height - afterAppearanceChange!.height),
-  ).toBeLessThanOrEqual(1);
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Generator A');
   await expect(path).toHaveAttribute('data-motion-state', 'active');
-  await page.screenshot({ path: testInfo.outputPath('emma-header-light-wordmark-1920x1200.png') });
-
-  await page.setViewportSize({ width: 1536, height: 864 });
-  await expectCurrentBrandAsset(page, 'icon', 'light');
-  await expect(
-    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-  ).resolves.toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('emma-header-icon-fallback-1536x864.png') });
+  await page.screenshot({ path: testInfo.outputPath('unbranded-header-touch-1920x1200.png') });
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
 });
 
 test('keeps primary and secondary text readable in every resolved colorway', async ({ page }) => {
   await page.goto('/');
   const colorwaySelector = page.getByTestId('colorway-selector');
-  const appearanceSelector = page.getByTestId('appearance-selector');
 
   for (const colorway of colorways) {
     await colorwaySelector.selectOption(colorway.id);
 
-    for (const appearance of ['light', 'dark'] as const) {
-      await appearanceSelector.selectOption(appearance);
-      const tokens = await page.evaluate(() => {
-        const styles = getComputedStyle(document.documentElement);
+    const tokens = await page.evaluate(() => {
+      const styles = getComputedStyle(document.documentElement);
 
-        return {
-          canvas: styles.getPropertyValue('--canvas'),
-          surface: styles.getPropertyValue('--surface-1'),
-          primary: styles.getPropertyValue('--text-primary'),
-          secondary: styles.getPropertyValue('--text-secondary'),
-          muted: styles.getPropertyValue('--text-muted'),
-        };
-      });
+      return {
+        canvas: styles.getPropertyValue('--canvas'),
+        surface: styles.getPropertyValue('--surface-1'),
+        primary: styles.getPropertyValue('--text-primary'),
+        secondary: styles.getPropertyValue('--text-secondary'),
+        muted: styles.getPropertyValue('--text-muted'),
+      };
+    });
 
-      expect(contrastRatio(tokens.primary, tokens.surface)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(tokens.primary, tokens.canvas)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(tokens.secondary, tokens.surface)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(tokens.muted, tokens.surface)).toBeGreaterThanOrEqual(3);
-    }
+    expect(contrastRatio(tokens.primary, tokens.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(tokens.primary, tokens.canvas)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(tokens.secondary, tokens.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(tokens.muted, tokens.surface)).toBeGreaterThanOrEqual(3);
   }
 });
 
-test('persists colorway and appearance preferences while system retains the family', async ({
+test('persists the colorway while rendering dark regardless of system preference', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
 
   const colorwaySelector = page.getByTestId('colorway-selector');
-  const appearanceSelector = page.getByTestId('appearance-selector');
   await colorwaySelector.focus();
   await page.keyboard.press('End');
   await expect(colorwaySelector).toHaveValue('indigo-command');
-  await appearanceSelector.selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme-family', 'indigo-command');
   await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
 
   await page.waitForTimeout(100);
   await page.reload();
   await expect(colorwaySelector).toHaveValue('indigo-command');
-  await expect(appearanceSelector).toHaveValue('dark');
 
-  await page.emulateMedia({ colorScheme: 'light' });
-  await appearanceSelector.selectOption('system');
-  await expect(page.locator('html')).toHaveAttribute('data-appearance-preference', 'system');
-  await expect(page.locator('html')).toHaveAttribute('data-theme-family', 'indigo-command');
-  await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-appearance-preference', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme-family', 'indigo-command');
   await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
 });
 
@@ -507,7 +391,7 @@ test('migrates a retired combined preset into neutral preferences and removes th
 
   await page.reload();
   await expect(page.getByTestId('colorway-selector')).toHaveValue('command-gold');
-  await expect(page.getByTestId('appearance-selector')).toHaveValue('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
 
   const readStoredPreferences = (): Promise<unknown[]> =>
     page.evaluate(async () => {
@@ -549,7 +433,6 @@ test('changes colorway without changing live simulation, equipment selection, or
   const beforeThemeChange = await utilityMain.getAttribute('data-motion-state');
 
   await page.getByTestId('colorway-selector').selectOption('indigo-command');
-  await page.getByTestId('appearance-selector').selectOption('dark');
 
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Generator A');
   await expect(utilityMain).toHaveAttribute('data-motion-state', beforeThemeChange ?? 'active');
@@ -564,39 +447,24 @@ test('captures representative neutral colorways without label overflow', async (
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
   const colorwaySelector = page.getByTestId('colorway-selector');
-  const appearanceSelector = page.getByTestId('appearance-selector');
-  const captures = [
-    ['verdant-alloy', 'dark'],
-    ['command-gold', 'dark'],
-    ['emerald-signal', 'dark'],
-    ['polar-crystal', 'light'],
-    ['tungsten-gold', 'dark'],
-    ['azure-lab', 'dark'],
-    ['arc-violet', 'dark'],
-    ['crimson-steel', 'dark'],
-    ['neon-pulse', 'light'],
-    ['indigo-command', 'dark'],
-    ['indigo-command', 'light'],
-  ] as const;
+  const captures = colorways.map((colorway) => colorway.id);
 
-  for (const [colorway, appearance] of captures) {
+  for (const colorway of captures) {
     await colorwaySelector.selectOption(colorway);
-    await appearanceSelector.selectOption(appearance);
     await expect(page.locator('html')).toHaveAttribute('data-theme-family', colorway);
-    await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', appearance);
+    await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
     await expectLongLabelsWithinNodeBoundaries(page);
     await expect(
       page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).resolves.toBe(true);
     await page.screenshot({
-      path: testInfo.outputPath(`${colorway}-${appearance}-electrical.png`),
+      path: testInfo.outputPath(`${colorway}-dark-electrical.png`),
     });
   }
 
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await appearanceSelector.selectOption('system');
+  await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
-  await page.screenshot({ path: testInfo.outputPath('indigo-command-system-dark.png') });
+  await page.screenshot({ path: testInfo.outputPath('indigo-command-dark.png') });
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
   await expectLongLabelsWithinNodeBoundaries(page);
   await page.screenshot({ path: testInfo.outputPath('indigo-command-mechanical.png') });
@@ -643,6 +511,138 @@ test('updates the live electrical faceplate when equipment is selected', async (
   await expect(faceplate.getByRole('button', { name: 'Start Generator A' })).toBeVisible();
 });
 
+test('renders the operator-first faceplate shell without changing the live equipment projection', async ({
+  page,
+}, testInfo) => {
+  const configurations = [
+    { name: 'operator-faceplate-1280x800-expanded', width: 1280, height: 800, collapsed: false },
+    { name: 'operator-faceplate-1280x800-collapsed', width: 1280, height: 800, collapsed: true },
+    { name: 'operator-faceplate-1536x864-expanded', width: 1536, height: 864, collapsed: false },
+    { name: 'operator-faceplate-1920x1080-expanded', width: 1920, height: 1080, collapsed: false },
+    { name: 'operator-faceplate-1920x1080-collapsed', width: 1920, height: 1080, collapsed: true },
+    { name: 'operator-faceplate-1920x1200-expanded', width: 1920, height: 1200, collapsed: false },
+  ];
+
+  for (const configuration of configurations) {
+    await page.setViewportSize({ width: configuration.width, height: configuration.height });
+    await page.goto('/');
+    await page.getByRole('button', { name: /select ups a/i }).click();
+
+    const inspector = page.getByTestId('inspector-panel');
+    if (configuration.collapsed) {
+      await page.getByRole('button', { name: 'Collapse equipment inspector' }).click();
+      await expect(inspector).toHaveAttribute('data-state', 'collapsed');
+      await expect(inspector.getByRole('button', { name: 'Expand equipment inspector' })).toHaveCSS(
+        'min-height',
+        '0px',
+      );
+      const collapsedGeometry = await inspector.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const diagram = document.querySelector<HTMLElement>('.diagram-panel--electrical');
+
+        return {
+          targetIsTouchViable: bounds.width >= 44 && bounds.height >= 44,
+          diagramDoesNotOverlap:
+            diagram !== null && diagram.getBoundingClientRect().right <= bounds.left + 1,
+          pageHasOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      expect(collapsedGeometry.targetIsTouchViable).toBe(true);
+      expect(collapsedGeometry.diagramDoesNotOverlap).toBe(true);
+      expect(collapsedGeometry.pageHasOverflow).toBe(false);
+      await page.screenshot({ path: testInfo.outputPath(`${configuration.name}.png`) });
+      continue;
+    }
+
+    await expect(inspector).toHaveAttribute('data-state', 'expanded');
+    await expect(inspector.getByTestId('inspector-equipment-tag')).toHaveText('UPS-A');
+    await expect(inspector.getByTestId('inspector-equipment-name')).toHaveText('UPS A');
+    await expect(inspector.getByTestId('inspector-equipment-type')).toHaveText(
+      'Uninterruptible power supply',
+    );
+    await expect(inspector.getByTestId('inspector-primary-state')).toHaveText('ONLINE');
+    await expect(inspector.getByTestId('faceplate-operating-state')).toContainText(
+      'NORMAL · ONLINE',
+    );
+    await expect(inspector.getByText('Equipment faceplate', { exact: true })).toHaveCount(0);
+    await expect(inspector.getByText('Inspection detail', { exact: true })).toHaveCount(0);
+
+    const matrix = inspector.getByTestId('faceplate-state-matrix');
+    await expect(matrix.getByText('Commanded', { exact: true })).toBeVisible();
+    await expect(matrix.getByText('Physical', { exact: true })).toBeVisible();
+    await expect(matrix.getByText('Indicated', { exact: true })).toBeVisible();
+    await expect(matrix.getByText('Controller observed', { exact: true })).toBeVisible();
+    await expect(matrix.locator('dd')).toHaveText(['ONLINE', 'ONLINE', 'ONLINE', 'ONLINE']);
+    await expect(inspector.getByTestId('faceplate-status-details')).toContainText('Control mode');
+    await expect(inspector.locator('.faceplate-measurements')).toContainText('Battery reserve');
+    await expect(inspector.getByRole('tab')).toHaveText([
+      'Overview',
+      'Commands',
+      'Interlocks',
+      'Alarms',
+      'Trends',
+    ]);
+
+    const geometry = await inspector.evaluate((element) => {
+      const tabs = Array.from(element.querySelectorAll<HTMLElement>('[role="tab"]'));
+      const tabList = element.querySelector<HTMLElement>('[data-testid="faceplate-tabs"]');
+      const matrix = element.querySelector<HTMLElement>('[data-testid="faceplate-state-matrix"]');
+      const matrixCells = Array.from(matrix?.querySelectorAll<HTMLElement>(':scope > div') ?? []);
+      const measurements = Array.from(
+        element.querySelectorAll<HTMLElement>('.faceplate-measurements > div'),
+      );
+      const diagram = document.querySelector<HTMLElement>('.diagram-panel--electrical');
+      const tabTops = tabs.map((tab) => tab.getBoundingClientRect().top);
+      const matrixTops = matrixCells.map((cell) => cell.getBoundingClientRect().top);
+      const matrixLefts = matrixCells.map((cell) => cell.getBoundingClientRect().left);
+
+      return {
+        faceplateHasNoHorizontalOverflow: element.scrollWidth <= element.clientWidth + 1,
+        tabsHaveNoHorizontalOverflow:
+          tabList !== null && tabList.scrollWidth <= tabList.clientWidth + 1,
+        tabsStayOnOneLine: tabTops.length === 5 && Math.max(...tabTops) - Math.min(...tabTops) <= 1,
+        tabLabelsDoNotWrap: tabs.every((tab) => getComputedStyle(tab).whiteSpace === 'nowrap'),
+        matrixIsTwoByTwo:
+          matrixCells.length === 4 &&
+          new Set(matrixTops.map(Math.round)).size === 2 &&
+          new Set(matrixLefts.map(Math.round)).size === 2,
+        matrixCellsDoNotOverflow: matrixCells.every(
+          (cell) => cell.scrollWidth <= cell.clientWidth + 1,
+        ),
+        measurementsAlignValuesRight: measurements.every((row) => {
+          const label = row.querySelector<HTMLElement>('dt');
+          const value = row.querySelector<HTMLElement>('dd');
+
+          return (
+            label !== null &&
+            value !== null &&
+            value.getBoundingClientRect().right >= label.getBoundingClientRect().right
+          );
+        }),
+        collapseTargetIsTouchViable:
+          (element.querySelector<HTMLElement>('.faceplate-toggle')?.getBoundingClientRect()
+            .height ?? 0) >= 44,
+        diagramDoesNotOverlap:
+          diagram !== null &&
+          diagram.getBoundingClientRect().right <= element.getBoundingClientRect().left + 1,
+        pageHasOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+
+    expect(geometry.faceplateHasNoHorizontalOverflow).toBe(true);
+    expect(geometry.tabsHaveNoHorizontalOverflow).toBe(true);
+    expect(geometry.tabsStayOnOneLine).toBe(true);
+    expect(geometry.tabLabelsDoNotWrap).toBe(true);
+    expect(geometry.matrixIsTwoByTwo).toBe(true);
+    expect(geometry.matrixCellsDoNotOverflow).toBe(true);
+    expect(geometry.measurementsAlignValuesRight).toBe(true);
+    expect(geometry.collapseTargetIsTouchViable).toBe(true);
+    expect(geometry.diagramDoesNotOverlap).toBe(true);
+    expect(geometry.pageHasOverflow).toBe(false);
+    await page.screenshot({ path: testInfo.outputPath(`${configuration.name}.png`) });
+  }
+});
+
 test('collapses the equipment inspector into an accessible rail and restores it without state loss', async ({
   page,
 }, testInfo) => {
@@ -680,7 +680,7 @@ test('collapses the equipment inspector into an accessible rail and restores it 
   await expect(inspector.getByRole('tab')).toHaveCount(0);
   await expect(inspector).not.toContainText('GEN-A');
   await expect(inspector).not.toContainText('DE-ENERGIZED');
-  await expect(page.getByTestId('electrical-diagram')).toHaveAttribute('data-zoom', '0.86');
+  await expect(page.getByTestId('electrical-diagram')).toHaveAttribute('data-zoom', '0.94');
   await expect(motionPath).toHaveAttribute('data-motion-state', 'active');
 
   const collapsedGeometry = await inspector.evaluate((element) => {
@@ -724,7 +724,7 @@ test('collapses the equipment inspector into an accessible rail and restores it 
     'true',
   );
   await expect(inspector.getByText('Controller context')).toBeVisible();
-  await expect(page.getByTestId('electrical-diagram')).toHaveAttribute('data-zoom', '0.86');
+  await expect(page.getByTestId('electrical-diagram')).toHaveAttribute('data-zoom', '0.94');
   await expect(motionPath).toHaveAttribute('data-motion-state', 'active');
   const restoredDiagram = await diagram.boundingBox();
   expect(restoredDiagram).not.toBeNull();
@@ -750,7 +750,365 @@ test('collapses the equipment inspector into an accessible rail and restores it 
   }
 });
 
-test('keeps concise operational header values readable and controls separated at supported widths', async ({
+test('fits the Electrical one-line and keeps all faceplate tabs on one row as the inspector changes width', async ({
+  page,
+}, testInfo) => {
+  const readElectricalLayout = async () =>
+    page.getByTestId('inspector-panel').evaluate((inspector) => {
+      const workspace = document.querySelector<HTMLElement>('.workspace-grid--electrical');
+      const viewport = document.querySelector<HTMLElement>(
+        '.diagram-panel--electrical .diagram-viewport',
+      );
+      const diagram = document.querySelector<SVGSVGElement>('[data-testid="electrical-diagram"]');
+      const tabList = inspector.querySelector<HTMLElement>('[data-testid="faceplate-tabs"]');
+      const tabs = Array.from(inspector.querySelectorAll<HTMLElement>('[role="tab"]'));
+
+      if (workspace === null || viewport === null || diagram === null) {
+        throw new Error('The Electrical workspace layout regions are missing.');
+      }
+
+      const viewportBounds = viewport.getBoundingClientRect();
+      const diagramBounds = diagram.getBoundingClientRect();
+      const tabTops = tabs.map((tab) => tab.getBoundingClientRect().top);
+
+      return {
+        viewportFitsDiagram: viewport.scrollWidth <= viewport.clientWidth + 1,
+        diagramIsVisible:
+          diagramBounds.left >= viewportBounds.left - 1 &&
+          diagramBounds.right <= viewportBounds.right + 1,
+        tabsFitHorizontally: tabList === null || tabList.scrollWidth <= tabList.clientWidth + 1,
+        tabsStayOnOneRow: tabTops.length === 5 && Math.max(...tabTops) - Math.min(...tabTops) <= 1,
+        tabLabelsDoNotWrap: tabs.every((tab) => getComputedStyle(tab).whiteSpace === 'nowrap'),
+        tabWhiteSpace: tabs.map((tab) => getComputedStyle(tab).whiteSpace),
+        tabLabelsFit: tabs.every((tab) => tab.scrollWidth <= tab.clientWidth + 1),
+        tabMeasurements: tabs.map((tab) => ({
+          label: tab.textContent,
+          clientWidth: tab.clientWidth,
+          scrollWidth: tab.scrollWidth,
+        })),
+        pageHasOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+
+  for (const viewport of [
+    { name: 'inspector-layout-1280x800', width: 1280, height: 800 },
+    { name: 'inspector-layout-1920x1080', width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/');
+
+    const inspector = page.getByTestId('inspector-panel');
+    const diagram = page.getByTestId('electrical-diagram');
+    const tabs = inspector.getByRole('tab');
+    await expect(inspector).toHaveAttribute('data-state', 'expanded');
+    await expect(tabs).toHaveText(['Overview', 'Commands', 'Interlocks', 'Alarms', 'Trends']);
+
+    const expanded = await readElectricalLayout();
+    expect(expanded.viewportFitsDiagram).toBe(true);
+    expect(expanded.diagramIsVisible).toBe(true);
+    expect(expanded.tabsFitHorizontally).toBe(true);
+    expect(expanded.tabsStayOnOneRow).toBe(true);
+    expect(
+      expanded.tabLabelsDoNotWrap,
+      `Expanded tab layout at ${viewport.name}: ${JSON.stringify(expanded)}`,
+    ).toBe(true);
+    expect(
+      expanded.tabLabelsFit,
+      `Expanded tab labels at ${viewport.name}: ${JSON.stringify(expanded)}`,
+    ).toBe(true);
+    expect(expanded.pageHasOverflow).toBe(false);
+    await expectLongLabelsWithinNodeBoundaries(page);
+    await expectNodesDoNotOverlap(page);
+    await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-expanded.png`) });
+
+    await page.getByRole('button', { name: 'Collapse equipment inspector' }).click();
+    await expect(inspector).toHaveAttribute('data-state', 'collapsed');
+    await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+    const collapsed = await readElectricalLayout();
+    expect(collapsed.viewportFitsDiagram).toBe(true);
+    expect(collapsed.diagramIsVisible).toBe(true);
+    expect(collapsed.pageHasOverflow).toBe(false);
+    await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-collapsed.png`) });
+
+    await page.getByRole('button', { name: 'Expand equipment inspector' }).click();
+    await expect(inspector).toHaveAttribute('data-state', 'expanded');
+    await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+    const restored = await readElectricalLayout();
+    expect(restored.viewportFitsDiagram).toBe(true);
+    expect(restored.diagramIsVisible).toBe(true);
+    expect(restored.tabsFitHorizontally).toBe(true);
+    expect(restored.tabsStayOnOneRow).toBe(true);
+    expect(restored.tabLabelsDoNotWrap).toBe(true);
+    expect(restored.tabLabelsFit).toBe(true);
+    expect(restored.pageHasOverflow).toBe(false);
+
+    await page.getByRole('button', { name: 'Zoom in schematic' }).click();
+    await expect(diagram).toHaveAttribute('data-zoom', '1.10');
+    await page.getByRole('button', { name: 'Zoom out schematic' }).click();
+    await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+    await page.getByRole('button', { name: 'Reset View' }).click();
+    await expect(diagram).toHaveAttribute('data-zoom', '1.00');
+    await page.getByRole('button', { name: 'Fit View' }).click();
+    await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+  }
+});
+
+test('uses the recovered Touch viewport to fit the complete Electrical one-line when the inspector collapses', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.goto('/');
+  await page.getByTestId('interaction-selector').selectOption('touch');
+
+  const inspector = page.getByTestId('inspector-panel');
+  const diagram = page.getByTestId('electrical-diagram');
+
+  const readViewport = async () =>
+    diagram.evaluate((svg) => {
+      const viewport = svg.closest<HTMLElement>('.diagram-viewport');
+      if (viewport === null) throw new Error('Missing Electrical diagram viewport.');
+
+      const viewportBounds = viewport.getBoundingClientRect();
+      const diagramBounds = svg.getBoundingClientRect();
+      const equipment = ['UPS-A', 'CRITICAL-LOAD', 'MECHANICAL-DISTRIBUTION'].map((id) => {
+        const node = svg.querySelector<SVGGElement>(`[data-testid="equipment-symbol-${id}"]`);
+        if (node === null) throw new Error(`Missing ${id} electrical equipment node.`);
+        const bounds = node.getBoundingClientRect();
+        return {
+          id,
+          left: bounds.left,
+          right: bounds.right,
+          top: bounds.top,
+          bottom: bounds.bottom,
+        };
+      });
+
+      return {
+        viewport: viewportBounds.toJSON(),
+        diagram: diagramBounds.toJSON(),
+        viewportFitsDiagram: viewport.scrollWidth <= viewport.clientWidth + 1,
+        noPageOverflow: document.documentElement.scrollWidth <= window.innerWidth,
+        equipment,
+      };
+    });
+
+  const expanded = await readViewport();
+  await expect(inspector).toHaveAttribute('data-state', 'expanded');
+  await expect(inspector.getByTestId('inspector-equipment-name')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Collapse equipment inspector' }).click();
+  await expect(inspector).toHaveAttribute('data-state', 'collapsed');
+  await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+
+  const collapsed = await readViewport();
+  expect(collapsed.viewport.width).toBeGreaterThan(expanded.viewport.width + 200);
+  expect(collapsed.viewportFitsDiagram).toBe(true);
+  expect(collapsed.noPageOverflow).toBe(true);
+  expect(collapsed.diagram.left).toBeGreaterThanOrEqual(collapsed.viewport.left - 1);
+  expect(collapsed.diagram.right).toBeLessThanOrEqual(collapsed.viewport.right + 1);
+  expect(collapsed.diagram.width).toBeGreaterThan(expanded.diagram.width + 200);
+  for (const equipment of collapsed.equipment) {
+    expect(equipment.left, `${equipment.id} is clipped on the left`).toBeGreaterThanOrEqual(
+      collapsed.viewport.left + 8,
+    );
+    expect(equipment.right, `${equipment.id} is clipped on the right`).toBeLessThanOrEqual(
+      collapsed.viewport.right - 8,
+    );
+    expect(equipment.top, `${equipment.id} is clipped at the top`).toBeGreaterThanOrEqual(
+      collapsed.viewport.top + 8,
+    );
+    expect(equipment.bottom, `${equipment.id} is clipped at the bottom`).toBeLessThanOrEqual(
+      collapsed.viewport.bottom - 8,
+    );
+  }
+  await page.screenshot({
+    path: testInfo.outputPath('electrical-touch-1920x1200-collapsed-fit.png'),
+  });
+
+  await page.getByRole('button', { name: 'Zoom in schematic' }).click();
+  await expect(diagram).toHaveAttribute('data-zoom', '1.10');
+  await page.getByRole('button', { name: 'Expand equipment inspector' }).click();
+  await expect(inspector).toHaveAttribute('data-state', 'expanded');
+  await expect(diagram).toHaveAttribute('data-zoom', '1.10');
+
+  await page.getByRole('button', { name: 'Fit View' }).click();
+  await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).resolves.toBe(true);
+});
+
+test('prioritizes the fixed Mechanical Studio P&ID without implying zero-flow movement', async ({
+  page,
+}, testInfo) => {
+  for (const viewport of [
+    { name: 'mechanical-pid-1280x800', width: 1280, height: 800 },
+    { name: 'mechanical-pid-1536x864', width: 1536, height: 864 },
+    { name: 'mechanical-pid-1920x1080', width: 1920, height: 1080 },
+    { name: 'mechanical-pid-1920x1200', width: 1920, height: 1200 },
+    { name: 'mechanical-pid-qhd', width: 2560, height: 1440 },
+    { name: 'mechanical-pid-ultrawide', width: 3440, height: 1440 },
+    { name: 'mechanical-pid-4k', width: 3840, height: 2160 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+
+    const panel = page.locator('.diagram-panel--mechanical');
+    const diagram = page.getByTestId('mechanical-diagram');
+    const inspector = page.getByTestId('inspector-panel');
+    const motionHelp = page.getByTestId('mechanical-motion-guidance');
+
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText('P&ID · LIVE KERNEL', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'Mechanical Studio schematic' })).toBeVisible();
+    await expect(motionHelp).toHaveAttribute(
+      'title',
+      /Moving markers show an energized path or confirmed flow/,
+    );
+    await expect(panel.locator('.diagram-panel__meta-row > p')).toHaveCount(0);
+    await expect(
+      panel.getByRole('list', { name: 'Diagram state legend' }).getByRole('listitem'),
+    ).toHaveCount(6);
+    await expect(panel.locator('.diagram-controls button')).toHaveText([
+      'Fit View',
+      'Zoom In',
+      'Zoom Out',
+      'Reset View',
+    ]);
+    await expect(diagram).toHaveAttribute('viewBox', '0 112 1280 568');
+    await expect(diagram.locator('[data-medium="fluid"] .connection__motion')).toHaveCount(0);
+    await expect(
+      diagram.locator('[data-medium="fluid"] .connection__base[marker-end]'),
+    ).toHaveCount(0);
+
+    const geometry = await diagram.evaluate((svg) => {
+      const viewport = svg.closest<HTMLElement>('.diagram-viewport');
+      const panel = svg.closest<HTMLElement>('.diagram-panel');
+      const controlSignal = svg.querySelector<SVGPathElement>('.control-signal');
+      const pumpSymbol = svg.querySelector<SVGGElement>('.schematic-symbol--pump');
+      const labelPlate = (equipmentId: string): SVGRectElement => {
+        const plate = svg.querySelector<SVGRectElement>(
+          `[data-testid="equipment-symbol-${equipmentId}"] [data-node-label-boundary]`,
+        );
+        if (plate === null) throw new Error(`Missing label plate for ${equipmentId}.`);
+        return plate;
+      };
+      const headerGeometry = (header: 'supply' | 'return', equipmentId: string) => {
+        const label = svg.querySelector<SVGTextElement>(
+          `[data-pipe-header="${header}"] .pipe-label`,
+        );
+        const rule = svg.querySelector<SVGLineElement>(
+          `[data-pipe-header="${header}"] .pipe-label-rule`,
+        );
+        if (label === null || rule === null) throw new Error(`Missing ${header} header label.`);
+        const labelBox = label.getBBox();
+        const cardBox = labelPlate(equipmentId).getBBox();
+        return {
+          labelCenter: labelBox.x + labelBox.width / 2,
+          cardCenter: cardBox.x + cardBox.width / 2,
+          ruleCenter: (Number(rule.getAttribute('x1')) + Number(rule.getAttribute('x2'))) / 2,
+        };
+      };
+
+      if (viewport === null || panel === null || controlSignal === null || pumpSymbol === null) {
+        throw new Error('The Mechanical Studio P&ID layout regions are missing.');
+      }
+
+      const viewportBounds = viewport.getBoundingClientRect();
+      const diagramBounds = svg.getBoundingClientRect();
+      const cardBoxes = ['MECH-DIST', 'CHWP-1', 'CHILLER-1'].map((equipmentId) =>
+        labelPlate(equipmentId).getBBox(),
+      );
+      const controlBounds = controlSignal.getBBox();
+      const pumpBounds = pumpSymbol.getBBox();
+      const controls = Array.from(panel.querySelectorAll<HTMLElement>('.diagram-controls button'));
+      const legendItems = Array.from(panel.querySelectorAll<HTMLElement>('.diagram-legend__item'));
+      const legendTops = legendItems.map((item) => item.getBoundingClientRect().top);
+      const overlappingCards = cardBoxes.some((first, index) =>
+        cardBoxes
+          .slice(index + 1)
+          .some(
+            (second) =>
+              first.x < second.x + second.width &&
+              first.x + first.width > second.x &&
+              first.y < second.y + second.height &&
+              first.y + first.height > second.y,
+          ),
+      );
+
+      return {
+        viewportFitsDiagram: viewport.scrollWidth <= viewport.clientWidth + 1,
+        diagramIsVisible:
+          diagramBounds.left >= viewportBounds.left - 1 &&
+          diagramBounds.right <= viewportBounds.right + 1 &&
+          diagramBounds.top >= viewportBounds.top - 1 &&
+          diagramBounds.bottom <= viewportBounds.bottom + 1,
+        cardsTopAligned:
+          Math.max(...cardBoxes.map((box) => box.y)) - Math.min(...cardBoxes.map((box) => box.y)) <=
+          1,
+        cardsDoNotOverlap: !overlappingCards,
+        controlSignalReachesPump:
+          controlBounds.x + controlBounds.width >= pumpBounds.x - 1 &&
+          controlBounds.x + controlBounds.width <= pumpBounds.x + 1,
+        supply: headerGeometry('supply', 'CHW-SUPPLY'),
+        return: headerGeometry('return', 'CHW-RETURN'),
+        controlsTouchViable: controls.every(
+          (control) => control.getBoundingClientRect().height >= 44,
+        ),
+        legendIsSingleRow:
+          legendTops.length > 0 && Math.max(...legendTops) - Math.min(...legendTops) <= 1,
+        pageHasOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+
+    expect(geometry.viewportFitsDiagram).toBe(true);
+    expect(geometry.diagramIsVisible).toBe(true);
+    expect(geometry.cardsTopAligned).toBe(true);
+    expect(geometry.cardsDoNotOverlap).toBe(true);
+    expect(geometry.controlSignalReachesPump).toBe(true);
+    expect(Math.abs(geometry.supply.labelCenter - geometry.supply.cardCenter)).toBeLessThanOrEqual(
+      1,
+    );
+    expect(Math.abs(geometry.supply.ruleCenter - geometry.supply.cardCenter)).toBeLessThanOrEqual(
+      1,
+    );
+    expect(Math.abs(geometry.return.labelCenter - geometry.return.cardCenter)).toBeLessThanOrEqual(
+      1,
+    );
+    expect(Math.abs(geometry.return.ruleCenter - geometry.return.cardCenter)).toBeLessThanOrEqual(
+      1,
+    );
+    expect(geometry.controlsTouchViable).toBe(true);
+    expect(geometry.legendIsSingleRow).toBe(true);
+    expect(geometry.pageHasOverflow).toBe(false);
+    await expectLongLabelsWithinNodeBoundaries(page);
+    await expectNodesDoNotOverlap(page);
+    await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-expanded.png`) });
+
+    await page.getByRole('button', { name: 'Collapse equipment inspector' }).click();
+    await expect(inspector).toHaveAttribute('data-state', 'collapsed');
+    await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+    await expect(
+      page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).resolves.toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-collapsed.png`) });
+
+    await page.getByRole('button', { name: 'Expand equipment inspector' }).click();
+    await expect(inspector).toHaveAttribute('data-state', 'expanded');
+    await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+    await page.getByRole('button', { name: 'Zoom in schematic' }).click();
+    await expect(diagram).toHaveAttribute('data-zoom', '1.10');
+    await page.getByRole('button', { name: 'Zoom out schematic' }).click();
+    await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+    await page.getByRole('button', { name: 'Reset View' }).click();
+    await expect(diagram).toHaveAttribute('data-zoom', '1.00');
+    await page.getByRole('button', { name: 'Fit View' }).click();
+    await expect(diagram).toHaveAttribute('data-zoom', '0.94');
+  }
+});
+
+test('uses a compact two-tier operations header at supported widths', async ({
   page,
 }, testInfo) => {
   const viewports = [
@@ -772,6 +1130,8 @@ test('keeps concise operational header values readable and controls separated at
     await page.goto('/');
     if (viewport.touch) {
       await page.getByTestId('interaction-selector').selectOption('touch');
+    } else {
+      await page.getByTestId('interaction-selector').selectOption('auto');
     }
 
     const header = page.locator('.hmi-header');
@@ -804,14 +1164,15 @@ test('keeps concise operational header values readable and controls separated at
       const readoutBounds = readouts.map(boundsOf);
       const preferenceBounds = preferenceControls.map(boundsOf);
       const commandBounds = commandControls.map(boundsOf);
-      const brand = element.querySelector<HTMLElement>('[data-testid="emma-brand"]');
-      const identity = element.querySelector<HTMLElement>('.hmi-header__identity-context');
       const status = element.querySelector<HTMLElement>('.hmi-header__readouts');
       const preferences = element.querySelector<HTMLElement>('.hmi-header__display-controls');
       const commands = element.querySelector<HTMLElement>('.run-controls');
+      const operations = element.querySelector<HTMLElement>('[data-testid="header-operations"]');
+      const utility = element.querySelector<HTMLElement>('[data-testid="display-utility-row"]');
       const statusBounds = status === null ? undefined : boundsOf(status);
-      const preferenceRegionBounds = preferences === null ? undefined : boundsOf(preferences);
       const commandRegionBounds = commands === null ? undefined : boundsOf(commands);
+      const operationsBounds = operations === null ? undefined : boundsOf(operations);
+      const utilityBounds = utility === null ? undefined : boundsOf(utility);
 
       return {
         headerFits: element.scrollWidth <= element.clientWidth + 1,
@@ -824,15 +1185,8 @@ test('keeps concise operational header values readable and controls separated at
         readoutsDoNotOverlap: readoutBounds.every((bounds, index) =>
           readoutBounds.slice(index + 1).every((otherBounds) => !intersects(bounds, otherBounds)),
         ),
-        brandDoesNotOverlapTitle:
-          brand !== null && identity !== null
-            ? !intersects(boundsOf(brand), boundsOf(identity))
-            : false,
-        brandDoesNotOverlapStatus:
-          brand !== null && statusBounds !== undefined
-            ? !intersects(boundsOf(brand), statusBounds)
-            : false,
-        identityText: identity?.textContent?.replace(/\s+/g, ' ').trim(),
+        hasBrandOrIdentity:
+          element.querySelector('[data-testid="emma-brand"], .hmi-header__identity') !== null,
         statusLabelTops: readouts.map(
           (readout) => readout.querySelector<HTMLElement>('span')?.getBoundingClientRect().top,
         ),
@@ -846,12 +1200,37 @@ test('keeps concise operational header values readable and controls separated at
           statusBounds !== undefined && commandRegionBounds !== undefined
             ? !intersects(statusBounds, commandRegionBounds)
             : false,
-        commandGapFromOperationalRegion:
-          statusBounds !== undefined &&
-          preferenceRegionBounds !== undefined &&
+        operationsContainCommands:
+          operations !== null && commands !== null ? operations.contains(commands) : false,
+        utilityContainsPreferences:
+          utility !== null && preferences !== null ? utility.contains(preferences) : false,
+        operationsPrecedeUtility:
+          operationsBounds !== undefined && utilityBounds !== undefined
+            ? operationsBounds.bottom <= utilityBounds.top + 1
+            : false,
+        headerHeight: boundsOf(element).height,
+        helperStatusCount: element.querySelectorAll('.preference-control__status').length,
+        headerText: element.textContent?.replace(/\s+/g, ' ').trim(),
+        commandControlsAreVisible: commandBounds.every(
+          (bounds) => bounds.left >= 0 && bounds.right <= window.innerWidth + 1,
+        ),
+        commandControlsDoNotOverlap: commandBounds.every((bounds, index) =>
+          commandBounds.slice(index + 1).every((otherBounds) => !intersects(bounds, otherBounds)),
+        ),
+        commandControlsStayInGroup:
           commandRegionBounds !== undefined
-            ? commandRegionBounds.left - Math.max(statusBounds.right, preferenceRegionBounds.right)
-            : undefined,
+            ? commandBounds.every(
+                (bounds) =>
+                  bounds.left >= commandRegionBounds.left - 1 &&
+                  bounds.right <= commandRegionBounds.right + 1,
+              )
+            : false,
+        commandGroupIsRightAligned:
+          operationsBounds !== undefined && commandRegionBounds !== undefined
+            ? commandRegionBounds.right <= operationsBounds.right - 3 &&
+              commandRegionBounds.right >= operationsBounds.right - 12
+            : false,
+        commandLabels: commandControls.map((control) => control.textContent?.trim()),
         preferenceAlignment: preferenceControls.map((control) => ({
           labelTop: control
             .querySelector<HTMLElement>('.preference-control__label')
@@ -862,9 +1241,6 @@ test('keeps concise operational header values readable and controls separated at
           fieldHeight: control
             .querySelector<HTMLElement>('.preference-control__field')
             ?.getBoundingClientRect().height,
-          statusTop: control
-            .querySelector<HTMLElement>('.preference-control__status')
-            ?.getBoundingClientRect().top,
         })),
         commandTops: commandBounds.map((bounds) => bounds.top),
         commandHeights: commandBounds.map((bounds) => bounds.height),
@@ -882,14 +1258,24 @@ test('keeps concise operational header values readable and controls separated at
     ]);
     expect(geometry.readoutsAreUnclipped).toBe(true);
     expect(geometry.readoutsDoNotOverlap).toBe(true);
-    expect(geometry.brandDoesNotOverlapTitle).toBe(true);
-    expect(geometry.brandDoesNotOverlapStatus).toBe(true);
-    expect(geometry.identityText).toBe('Critical Facilities Lab');
+    expect(geometry.hasBrandOrIdentity).toBe(false);
     expect(geometry.preferencesDoNotOverlapCommands).toBe(true);
     expect(geometry.statusDoesNotOverlapCommands).toBe(true);
-    expect(geometry.preferenceAlignment).toHaveLength(4);
+    expect(geometry.operationsContainCommands).toBe(true);
+    expect(geometry.utilityContainsPreferences).toBe(true);
+    expect(geometry.operationsPrecedeUtility).toBe(true);
+    expect(geometry.helperStatusCount).toBe(0);
+    expect(geometry.headerText).toContain(viewport.touch ? 'Interaction Mode' : 'Auto');
+    expect(geometry.headerText).not.toContain('Resolved:');
+    expect(geometry.headerText).not.toContain('Active: full');
+    expect(geometry.preferenceAlignment).toHaveLength(3);
     expect(geometry.commandTops).toHaveLength(5);
     expect(geometry.commandHeights.every((height) => height >= 44)).toBe(true);
+    expect(geometry.commandControlsAreVisible).toBe(true);
+    expect(geometry.commandControlsDoNotOverlap).toBe(true);
+    expect(geometry.commandControlsStayInGroup).toBe(true);
+    expect(geometry.commandGroupIsRightAligned).toBe(true);
+    expect(geometry.commandLabels).toEqual(['Run', 'Pause', 'Step', 'Reset', '1×']);
     expect(
       Math.max(...geometry.commandTops) - Math.min(...geometry.commandTops),
     ).toBeLessThanOrEqual(1);
@@ -903,21 +1289,19 @@ test('keeps concise operational header values readable and controls separated at
       expect(Math.max(...numericValues) - Math.min(...numericValues)).toBeLessThanOrEqual(1);
     }
 
-    if (viewport.width >= 1121) {
-      expect(geometry.commandGapFromOperationalRegion).toBeGreaterThanOrEqual(0);
-      expect(geometry.commandGapFromOperationalRegion).toBeLessThanOrEqual(24);
-    }
-
     if (viewport.width >= 1536) {
       const labels = geometry.preferenceAlignment.map((control) => control.labelTop);
       const fields = geometry.preferenceAlignment.map((control) => control.fieldTop);
-      const statuses = geometry.preferenceAlignment.map((control) => control.statusTop);
       const heights = geometry.preferenceAlignment.map((control) => control.fieldHeight);
-      for (const values of [labels, fields, statuses, heights]) {
+      for (const values of [labels, fields, heights]) {
         expect(values.every((value): value is number => value !== undefined)).toBe(true);
         const numericValues = values.filter((value): value is number => value !== undefined);
         expect(Math.max(...numericValues) - Math.min(...numericValues)).toBeLessThanOrEqual(1);
       }
+    }
+
+    if (viewport.width >= 1280) {
+      expect(geometry.headerHeight).toBeLessThanOrEqual(120);
     }
 
     if (
@@ -929,13 +1313,6 @@ test('keeps concise operational header values readable and controls separated at
       viewport.name === 'header-1024x768'
     ) {
       await page.screenshot({ path: testInfo.outputPath(`${viewport.name}.png`) });
-    }
-
-    if (viewport.name === 'header-1920x1080') {
-      await page.getByTestId('appearance-selector').selectOption('light');
-      await page.screenshot({ path: testInfo.outputPath('header-1920x1080-light.png') });
-      await page.getByTestId('appearance-selector').selectOption('dark');
-      await page.screenshot({ path: testInfo.outputPath('header-1920x1080-dark.png') });
     }
   }
 });
@@ -971,9 +1348,7 @@ test('routes electrical controls through the kernel and exposes rejection eviden
   await page.getByTestId('inspector-panel').getByRole('tab', { name: 'Commands' }).click();
   await page.getByRole('button', { name: 'Start Generator A' }).click();
   await page.getByTestId('inspector-panel').getByRole('tab', { name: 'Overview' }).click();
-  await expect(
-    page.getByTestId('inspector-panel').getByText('START REQUESTED', { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByTestId('inspector-primary-state')).toHaveText('START REQUESTED');
   await page.getByRole('button', { name: 'Step' }).click();
   await page.getByRole('button', { name: 'Step' }).click();
   await expect(page.getByTestId('inspector-panel').locator('.state-readout')).toContainText(
@@ -1117,6 +1492,140 @@ test('activates electrical and mechanical shared-kernel commands, alarms, and ti
   );
 });
 
+test('keeps active alarms and their acknowledgement actions together in the operator console', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+
+  const alarmConsole = page.getByRole('region', { name: 'Active alarms' });
+  const alarmList = page.getByTestId('active-alarm-list');
+  const timeline = page.getByRole('region', { name: 'Event timeline' });
+  await expect(alarmList).toHaveClass(/alarm-list--clear/);
+  await expect(alarmConsole).toContainText('No active electrical alarms');
+
+  await page.getByRole('button', { name: 'Utility loss' }).click();
+  await expect(alarmConsole.getByText('4 active', { exact: true })).toBeVisible();
+  await expect(alarmList).toHaveClass(/alarm-list--active/);
+  await expect(alarmList.locator('.alarm-row')).toHaveCount(4);
+  await expect(alarmList.locator('.alarm-row__source').first()).toHaveText('Electrical');
+  expect(
+    await alarmList
+      .getByRole('button', { name: 'Acknowledge' })
+      .evaluateAll((buttons) => buttons.every((button) => button.closest('.alarm-row') !== null)),
+  ).toBe(true);
+  expect(await page.getByLabel('Alarm acknowledgement controls').count()).toBe(0);
+
+  const utilityAlarm = page.getByTestId('alarm-row-utility-source-unavailable');
+  await utilityAlarm.getByRole('button', { name: 'Acknowledge' }).click();
+  await expect(utilityAlarm).toContainText('Active Acknowledged');
+  await expect(utilityAlarm.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0);
+  await expect(page.getByTestId('alarm-row-ups-on-battery')).toContainText('Active Unacknowledged');
+  await expect(timeline.locator('.timeline-event__context').first()).toContainText('Electrical');
+  await expect(timeline.locator('.timeline-event__context').first()).toContainText(
+    /Causation hmi-command/,
+  );
+
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await page.getByRole('button', { name: 'Valve false indication' }).click();
+  await expect(alarmList.locator('.alarm-row')).toHaveCount(1);
+  await expect(alarmList.locator('.alarm-row__source')).toHaveText('Mechanical');
+
+  for (const label of [
+    'Pump false running',
+    'Valve stuck',
+    'Cooling capacity limit',
+    'CRAH fan fail',
+  ]) {
+    await page.getByRole('button', { name: label }).click();
+  }
+
+  await expect(alarmList.locator('.alarm-row')).toHaveCount(5);
+  const scrollMeasurements = await alarmList.evaluate((list) => ({
+    clientHeight: list.clientHeight,
+    scrollHeight: list.scrollHeight,
+    touchAction: getComputedStyle(list).touchAction,
+    rowsDoNotOverlap: [...list.querySelectorAll<HTMLElement>('.alarm-row')].every(
+      (row, index, rows) => {
+        if (index === 0) return true;
+        const previous = rows[index - 1];
+        return (
+          previous !== undefined &&
+          previous.getBoundingClientRect().bottom <= row.getBoundingClientRect().top
+        );
+      },
+    ),
+  }));
+  expect(scrollMeasurements.scrollHeight).toBeGreaterThan(scrollMeasurements.clientHeight);
+  expect(scrollMeasurements.touchAction).toBe('pan-y');
+  expect(scrollMeasurements.rowsDoNotOverlap).toBe(true);
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1536, height: 864 },
+    { width: 1920, height: 1080 },
+    { width: 1920, height: 1200 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(alarmConsole).toBeVisible();
+    await expect(timeline).toBeVisible();
+    await expect(
+      page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).resolves.toBe(true);
+
+    const cardMeasurements = await alarmList.evaluate((list) =>
+      [...list.querySelectorAll<HTMLElement>('.alarm-row')].every((card) => {
+        const cardBounds = card.getBoundingClientRect();
+        const title = card.querySelector<HTMLElement>('.alarm-row__content strong');
+        const detail = card.querySelector<HTMLElement>('.alarm-row__content p');
+        const state = card.querySelector<HTMLElement>('.alarm-row__action > span');
+        const acknowledge = card.querySelector<HTMLButtonElement>('.alarm-row__action button');
+        if (!title || !detail || !state || !acknowledge) return false;
+
+        const titleBounds = title.getBoundingClientRect();
+        const detailBounds = detail.getBoundingClientRect();
+        const stateBounds = state.getBoundingClientRect();
+        const acknowledgeBounds = acknowledge.getBoundingClientRect();
+        const staysWithinCard = [titleBounds, detailBounds, stateBounds, acknowledgeBounds].every(
+          (bounds) =>
+            bounds.left >= cardBounds.left - 1 &&
+            bounds.right <= cardBounds.right + 1 &&
+            bounds.top >= cardBounds.top - 1 &&
+            bounds.bottom <= cardBounds.bottom + 1,
+        );
+
+        return (
+          staysWithinCard &&
+          titleBounds.bottom <= detailBounds.top + 1 &&
+          detailBounds.bottom <= stateBounds.top + 1 &&
+          stateBounds.bottom <= acknowledgeBounds.top + 1 &&
+          title.scrollWidth <= title.clientWidth &&
+          detail.scrollWidth <= detail.clientWidth &&
+          state.scrollWidth <= state.clientWidth &&
+          acknowledge.scrollWidth <= acknowledge.clientWidth &&
+          acknowledgeBounds.height >= 44
+        );
+      }),
+    );
+    expect(cardMeasurements).toBe(true);
+  }
+
+  const panelBounds = await page.evaluate(() => {
+    const panels = document.querySelector<HTMLElement>('.workspace-panels');
+    const timelinePanel = document.querySelector<HTMLElement>('.operations-panel--timeline');
+    if (!panels || !timelinePanel) throw new Error('Missing operations panel');
+    const workspace = panels.getBoundingClientRect();
+    const timelineBounds = timelinePanel.getBoundingClientRect();
+    return {
+      workspace,
+      timeline: timelineBounds,
+    };
+  });
+  expect(panelBounds.timeline.left).toBeLessThanOrEqual(panelBounds.workspace.left + 1);
+  expect(panelBounds.timeline.right).toBeGreaterThanOrEqual(panelBounds.workspace.right - 1);
+});
+
 test('activates, clears, and resets valve false indication through the Mechanical Studio HMI', async ({
   page,
 }) => {
@@ -1223,9 +1732,117 @@ test('uses diagram zoom controls and restores the default view', async ({ page }
   await page.getByRole('button', { name: 'Zoom in schematic' }).click();
   await expect(diagram).toHaveAttribute('data-zoom', '1.16');
   await page.getByRole('button', { name: 'Fit View' }).click();
-  await expect(diagram).toHaveAttribute('data-zoom', '0.86');
+  await expect(diagram).toHaveAttribute('data-zoom', '0.94');
   await page.getByRole('button', { name: 'Reset View' }).click();
   await expect(diagram).toHaveAttribute('data-zoom', '1.00');
+});
+
+test('prioritizes the Electrical Studio one-line workspace at supported resolutions', async ({
+  page,
+}, testInfo) => {
+  for (const viewport of [
+    { name: 'electrical-workspace-1280x800', width: 1280, height: 800 },
+    { name: 'electrical-workspace-1536x864', width: 1536, height: 864 },
+    { name: 'electrical-workspace-1920x1080', width: 1920, height: 1080 },
+    { name: 'electrical-workspace-1920x1200', width: 1920, height: 1200 },
+    { name: 'electrical-workspace-qhd', width: 2560, height: 1440 },
+    { name: 'electrical-workspace-ultrawide', width: 3440, height: 1440 },
+    { name: 'electrical-workspace-4k', width: 3840, height: 2160 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/');
+
+    const panel = page.locator('.diagram-panel--electrical');
+    const legend = panel.getByRole('list', { name: 'Diagram state legend' });
+    const diagram = page.getByTestId('electrical-diagram');
+
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId('electrical-motion-guidance')).toHaveAttribute(
+      'title',
+      /Moving markers show an energized path or confirmed flow/,
+    );
+    await expect(panel.locator('.diagram-panel__meta-row > p')).toHaveCount(0);
+    await expect(legend.getByRole('listitem')).toHaveCount(6);
+    await expect(diagram).toHaveAttribute('viewBox', '34 -14 1204 642');
+
+    const geometry = await panel.evaluate((element) => {
+      const intersects = (first: DOMRect, second: DOMRect): boolean =>
+        first.left < second.right &&
+        first.right > second.left &&
+        first.top < second.bottom &&
+        first.bottom > second.top;
+      const toolbar = element.querySelector<HTMLElement>('.diagram-panel__toolbar');
+      const title = element.querySelector<HTMLElement>('.diagram-panel__title-group');
+      const controlGroup = element.querySelector<HTMLElement>('.diagram-controls');
+      const controls = Array.from(
+        element.querySelectorAll<HTMLElement>('.diagram-controls button'),
+      );
+      const legendItems = Array.from(
+        element.querySelectorAll<HTMLElement>('.diagram-legend__item'),
+      );
+      const viewportRegion = element.querySelector<HTMLElement>('.diagram-viewport');
+      const diagram = element.querySelector<SVGSVGElement>('.studio-diagram');
+      const firstName = element.querySelector<SVGTextElement>('.schematic-node__name');
+      const inspector = document.querySelector<HTMLElement>('[data-testid="inspector-panel"]');
+      if (
+        toolbar === null ||
+        title === null ||
+        controlGroup === null ||
+        viewportRegion === null ||
+        diagram === null ||
+        firstName === null ||
+        inspector === null
+      ) {
+        throw new Error('The Electrical Studio workspace regions are missing.');
+      }
+
+      const toolbarBounds = toolbar.getBoundingClientRect();
+      const titleBounds = title.getBoundingClientRect();
+      const controlGroupBounds = controlGroup.getBoundingClientRect();
+      const viewportBounds = viewportRegion.getBoundingClientRect();
+      const diagramBounds = diagram.getBoundingClientRect();
+      const inspectorBounds = inspector.getBoundingClientRect();
+      const legendTops = legendItems.map((item) => item.getBoundingClientRect().top);
+      // At 4K the viewport can be wider than the readable one-line canvas.
+      // The Electrical-only CSS cap preserves full-height legibility instead
+      // of stretching labels and equipment symbols across the entire screen.
+      const readableDiagramWidth = Math.min(viewportBounds.width, 2800);
+
+      return {
+        toolbarHeight: toolbarBounds.height,
+        controlsTouchViable: controls.every(
+          (control) => control.getBoundingClientRect().height >= 44,
+        ),
+        controlsAlignedRight: controlGroupBounds.right <= toolbarBounds.right + 1,
+        titleDoesNotOverlapControls: !intersects(titleBounds, controlGroupBounds),
+        legendIsSingleRow:
+          legendTops.length > 0 && Math.max(...legendTops) - Math.min(...legendTops) <= 1,
+        diagramFitsAvailableViewport:
+          diagramBounds.width >= readableDiagramWidth - 2 &&
+          diagramBounds.width <= viewportBounds.width + 1 &&
+          diagramBounds.height <= viewportBounds.height + 1,
+        cardNameFontSize: Number.parseFloat(getComputedStyle(firstName).fontSize),
+        viewportDoesNotOverlapInspector: !intersects(viewportBounds, inspectorBounds),
+        pageHasOverflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+
+    expect(geometry.toolbarHeight).toBeLessThanOrEqual(56);
+    expect(geometry.controlsTouchViable).toBe(true);
+    expect(geometry.controlsAlignedRight).toBe(true);
+    expect(geometry.titleDoesNotOverlapControls).toBe(true);
+    expect(geometry.legendIsSingleRow).toBe(true);
+    expect(
+      geometry.diagramFitsAvailableViewport,
+      `Electrical workspace geometry at ${viewport.name}: ${JSON.stringify(geometry)}`,
+    ).toBe(true);
+    expect(geometry.cardNameFontSize).toBeGreaterThanOrEqual(14);
+    expect(geometry.viewportDoesNotOverlapInspector).toBe(true);
+    expect(geometry.pageHasOverflow).toBe(false);
+    await expectLongLabelsWithinNodeBoundaries(page);
+    await expectNodesDoNotOverlap(page);
+    await page.screenshot({ path: testInfo.outputPath(`${viewport.name}.png`) });
+  }
 });
 
 test('renders state-derived electrical motion without crossing an open breaker', async ({
@@ -1374,7 +1991,7 @@ test('aligns persisted preference controls and keeps the faceplate to one bounde
           labelTop: label?.getBoundingClientRect().top,
           fieldTop: fieldBounds?.top,
           fieldHeight: fieldBounds?.height,
-          statusTop: status?.getBoundingClientRect().top,
+          hasHelperStatus: status !== null,
           swatchInsideField:
             swatchBounds === undefined || fieldBounds === undefined
               ? true
@@ -1386,20 +2003,21 @@ test('aligns persisted preference controls and keeps the faceplate to one bounde
       }),
     );
 
-    expect(controlGeometry).toHaveLength(4);
-    for (const property of ['labelTop', 'fieldTop', 'statusTop'] as const) {
+    expect(controlGeometry).toHaveLength(3);
+    for (const property of ['labelTop', 'fieldTop'] as const) {
       const values = controlGeometry
         .map((control) => control[property])
         .filter((value): value is number => value !== undefined);
-      expect(values).toHaveLength(4);
+      expect(values).toHaveLength(3);
       expect(Math.max(...values) - Math.min(...values)).toBeLessThanOrEqual(1);
     }
     const fieldHeights = controlGeometry
       .map((control) => control.fieldHeight)
       .filter((value): value is number => value !== undefined);
-    expect(fieldHeights).toHaveLength(4);
+    expect(fieldHeights).toHaveLength(3);
     expect(Math.max(...fieldHeights) - Math.min(...fieldHeights)).toBeLessThanOrEqual(1);
     expect(fieldHeights.every((height) => height >= 44)).toBe(true);
+    expect(controlGeometry.every((control) => !control.hasHelperStatus)).toBe(true);
     expect(controlGeometry.every((control) => control.swatchInsideField)).toBe(true);
 
     const overflow = await page.getByTestId('inspector-panel').evaluate((faceplate) => {
@@ -1502,12 +2120,11 @@ test('separates Generator A state from its secondary reading in themes and inter
 
   const generator = page.getByTestId('equipment-symbol-GENERATOR-A');
   for (const theme of [
-    { colorway: 'verdant-alloy', appearance: 'dark', name: 'generator-verdant-alloy-dark' },
-    { colorway: 'indigo-command', appearance: 'dark', name: 'generator-indigo-command-dark' },
-    { colorway: 'polar-crystal', appearance: 'light', name: 'generator-polar-crystal-light' },
+    { colorway: 'verdant-alloy', name: 'generator-verdant-alloy-dark' },
+    { colorway: 'indigo-command', name: 'generator-indigo-command-dark' },
+    { colorway: 'polar-crystal', name: 'generator-polar-crystal-dark' },
   ]) {
     await page.getByTestId('colorway-selector').selectOption(theme.colorway);
-    await page.getByTestId('appearance-selector').selectOption(theme.appearance);
     await expect(generator).toBeVisible();
 
     const stateGeometry = await generator.evaluate((node) => {
@@ -1593,7 +2210,7 @@ test('keeps theme, motion, interaction, and run controls available at primary ta
     await page.goto('/');
     const controlBounds = await page
       .locator(
-        '#colorway-preference, #appearance-preference, #motion-preference, #interaction-preference, .run-controls button',
+        '#colorway-preference, #motion-preference, #interaction-preference, .run-controls button',
       )
       .evaluateAll((controls) =>
         controls.map((control) => {
@@ -1628,7 +2245,7 @@ test('keeps the HMI usable without page-level horizontal overflow at supported v
     await page.goto('/');
 
     await expect(page.getByTestId('electrical-diagram')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Inspection detail' })).toBeVisible();
+    await expect(page.getByTestId('inspector-equipment-name')).toBeVisible();
     await expect(
       page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).resolves.toBe(true);
@@ -1651,6 +2268,77 @@ test('keeps primary touch targets at least 44 CSS pixels', async ({ page }) => {
   for (const target of targetDimensions) {
     expect(target.width).toBeGreaterThanOrEqual(44);
     expect(target.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('uses the shared design-system treatment for prose and numeric faceplate rows', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+
+  const foundation = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    const rowMetrics = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].map((row) => {
+        const label = row.querySelector<HTMLElement>('dt');
+        const value = row.querySelector<HTMLElement>('dd');
+        if (!label || !value) throw new Error(`Missing key/value content for ${selector}`);
+        const rowBounds = row.getBoundingClientRect();
+        const labelBounds = label.getBoundingClientRect();
+        const valueBounds = value.getBoundingClientRect();
+        return {
+          labelRight: labelBounds.right,
+          valueLeft: valueBounds.left,
+          valueRight: valueBounds.right,
+          rowRight: rowBounds.right,
+          valueFontVariant: getComputedStyle(value).fontVariantNumeric,
+          valueScrollWidth: value.scrollWidth,
+          valueClientWidth: value.clientWidth,
+        };
+      });
+
+    return {
+      typography: [
+        '--fs-micro',
+        '--fs-xs',
+        '--fs-sm',
+        '--fs-md',
+        '--fs-lg',
+        '--fs-xl',
+        '--fs-2xl',
+      ].map((token) => root.getPropertyValue(token).trim()),
+      spacing: ['--sp-1', '--sp-2', '--sp-3', '--sp-4', '--sp-5', '--sp-6'].map((token) =>
+        root.getPropertyValue(token).trim(),
+      ),
+      target: root.getPropertyValue('--target-primary').trim(),
+      divider: root.getPropertyValue('--border-divider').trim(),
+      interactiveBorder: root.getPropertyValue('--border-interactive').trim(),
+      proseRows: rowMetrics('.faceplate-status-details.key-value-list--prose > div'),
+      numericRows: rowMetrics('.faceplate-measurements.key-value-list--numeric > div'),
+      noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth,
+    };
+  });
+
+  expect(foundation.typography).toEqual(['11px', '12px', '13px', '15px', '18px', '24px', '32px']);
+  expect(foundation.spacing).toEqual(['4px', '8px', '12px', '16px', '24px', '32px']);
+  expect(foundation.target).toBe('44px');
+  expect(foundation.divider).not.toBe('');
+  expect(foundation.divider).not.toBe(foundation.interactiveBorder);
+  expect(foundation.noHorizontalOverflow).toBe(true);
+
+  expect(foundation.proseRows).not.toHaveLength(0);
+  for (const row of foundation.proseRows) {
+    expect(row.labelRight).toBeLessThanOrEqual(row.valueLeft + 1);
+    expect(row.valueRight).toBeLessThanOrEqual(row.rowRight + 1);
+    expect(row.valueScrollWidth).toBeLessThanOrEqual(row.valueClientWidth);
+  }
+
+  expect(foundation.numericRows).not.toHaveLength(0);
+  for (const row of foundation.numericRows) {
+    expect(row.valueRight).toBeLessThanOrEqual(row.rowRight + 1);
+    expect(row.valueFontVariant).toContain('tabular-nums');
+    expect(row.valueScrollWidth).toBeLessThanOrEqual(row.valueClientWidth);
   }
 });
 
@@ -1697,7 +2385,7 @@ test('falls back safely from corrupt persisted presentation preferences', async 
       preferences.put('not-a-studio', 'phase-1.active-studio');
       preferences.put('not-an-equipment-id', 'phase-1.selected-equipment.electrical');
       preferences.put('not-a-colorway', 'phase-3.colorway-preference');
-      preferences.put('not-an-appearance', 'phase-3.appearance-preference');
+      preferences.put('light', 'phase-3.appearance-preference');
       preferences.put('not-a-motion-mode', 'phase-3.motion-preference');
       preferences.put('not-an-interaction-mode', 'phase-3.interaction-preference');
       transaction.addEventListener('complete', () => resolve());
@@ -1714,10 +2402,27 @@ test('falls back safely from corrupt persisted presentation preferences', async 
   await page.reload();
   await expect(page.getByTestId('header-studio')).toHaveText('Electrical Studio');
   await expect(page.getByTestId('colorway-selector')).toHaveValue('command-gold');
-  await expect(page.getByTestId('appearance-selector')).toHaveValue('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
   await expect(page.getByTestId('motion-selector')).toHaveValue('full');
   await expect(page.getByTestId('interaction-selector')).toHaveValue('auto');
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Utility A');
+
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('critical-facilities-lab', 1);
+      request.addEventListener('success', () => resolve(request.result));
+      request.addEventListener('error', () => reject(request.error));
+    });
+    const transaction = database.transaction('preferences', 'readwrite');
+    transaction.objectStore('preferences').put('system', 'phase-3.appearance-preference');
+    await new Promise<void>((resolve, reject) => {
+      transaction.addEventListener('complete', () => resolve());
+      transaction.addEventListener('error', () => reject(transaction.error));
+    });
+    database.close();
+  });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
 });
 
 test('preserves presentation preferences through repeated shared-kernel resets', async ({
@@ -1726,7 +2431,6 @@ test('preserves presentation preferences through repeated shared-kernel resets',
   await page.goto('/');
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
   await page.getByTestId('colorway-selector').selectOption('indigo-command');
-  await page.getByTestId('appearance-selector').selectOption('light');
   await page.getByTestId('motion-selector').selectOption('off');
   await page.getByTestId('interaction-selector').selectOption('touch');
 
@@ -1739,7 +2443,7 @@ test('preserves presentation preferences through repeated shared-kernel resets',
   await page.reload();
   await expect(page.getByTestId('header-studio')).toHaveText('Mechanical Studio');
   await expect(page.getByTestId('colorway-selector')).toHaveValue('indigo-command');
-  await expect(page.getByTestId('appearance-selector')).toHaveValue('light');
+  await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
   await expect(page.getByTestId('motion-selector')).toHaveValue('off');
   await expect(page.getByTestId('interaction-selector')).toHaveValue('touch');
   await expect(
@@ -1788,7 +2492,7 @@ test('clears stale service-worker caches and reloads the current production shel
 
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.getByTestId('colorway-selector')).toBeVisible();
-  await expect(page.getByText('Equipment faceplate', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Utility A');
   await page.waitForFunction(
     async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated',
   );
@@ -1872,4 +2576,132 @@ test('shows scenario failure, reset, keyboard focus, and compact layout without 
   await expect(
     page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).resolves.toBe(true);
+});
+
+test('presents Integrated Scenario as a responsive command center without changing its controls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+
+  const scenario = page.getByRole('region', { name: 'Integrated Utility Failure' });
+  const automation = page.getByRole('region', { name: 'Logic panel' });
+  const alarms = page.getByRole('region', { name: 'Active alarms' });
+  const timeline = page.getByRole('region', { name: 'Event timeline' });
+  await expect(scenario).toBeVisible();
+  await expect(automation).toContainText('Controller');
+  await expect(automation).toContainText('Active step');
+  await expect(automation).toContainText('State');
+  await expect(alarms).toContainText('No active electrical alarms');
+  await expect(timeline.locator('.timeline-columns')).toHaveText(
+    /Time[\s\S]*Event[\s\S]*Source \/ State/,
+  );
+  await expect(scenario.locator('.scenario-milestones li')).toHaveCount(9);
+
+  const layout = await page.evaluate(() => {
+    const bounds = (selector: string) => {
+      const element = document.querySelector<HTMLElement>(selector);
+      if (!element) throw new Error(`Missing ${selector}`);
+      return element.getBoundingClientRect().toJSON();
+    };
+    const milestoneHeights = [
+      ...document.querySelectorAll<HTMLElement>('.scenario-milestones li'),
+    ].map((item) => item.getBoundingClientRect().height);
+    const actionBounds = [
+      ...document.querySelectorAll<HTMLElement>('.scenario-actions button'),
+    ].map((button) => button.getBoundingClientRect().toJSON());
+    return {
+      scenario: bounds('.scenario-panel'),
+      automation: bounds('.operations-panel--automation'),
+      alarms: bounds('.operations-panel--alarms'),
+      timeline: bounds('.operations-panel--timeline'),
+      milestoneHeights,
+      actionBounds,
+      noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth,
+    };
+  });
+
+  expect(layout.noHorizontalOverflow).toBe(true);
+  expect(layout.scenario.width).toBeGreaterThan(layout.automation.width);
+  expect(layout.scenario.right).toBeLessThanOrEqual(layout.automation.left + 1);
+  expect(layout.automation.right).toBeLessThanOrEqual(layout.alarms.left + 1);
+  expect(layout.timeline.top).toBeGreaterThanOrEqual(
+    Math.max(layout.scenario.bottom, layout.automation.bottom, layout.alarms.bottom),
+  );
+  expect(layout.timeline.left).toBeLessThanOrEqual(layout.scenario.left + 1);
+  expect(layout.timeline.right).toBeGreaterThanOrEqual(layout.alarms.right - 1);
+  expect(
+    Math.max(...layout.milestoneHeights) - Math.min(...layout.milestoneHeights),
+  ).toBeLessThanOrEqual(1);
+  expect(layout.actionBounds).toHaveLength(4);
+  expect(layout.actionBounds.every((button) => button.height >= 44)).toBe(true);
+  expect(
+    Math.max(...layout.actionBounds.map((button) => button.y)) -
+      Math.min(...layout.actionBounds.map((button) => button.y)),
+  ).toBeLessThanOrEqual(1);
+
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await page.getByTestId('equipment-symbol-CHW-SUPPLY').click();
+  await expect(automation.locator('.automation-readouts__controller dd')).toHaveText(
+    'Header monitor · evaluated',
+  );
+  await expect(automation.locator('.automation-readouts__active-step dd')).toHaveText(
+    'WAITING_FOR_POWER',
+  );
+
+  const verifyAutomationReadouts = async () => {
+    const readoutGeometry = await automation
+      .locator('.automation-readouts')
+      .evaluate((readouts) => {
+        const metrics = (selector: string) => {
+          const element = readouts.querySelector<HTMLElement>(selector);
+          if (!element) throw new Error(`Missing automation readout ${selector}`);
+          const style = getComputedStyle(element);
+          const rect = element.getBoundingClientRect();
+          return {
+            clientWidth: element.clientWidth,
+            scrollWidth: element.scrollWidth,
+            height: rect.height,
+            lineHeight: Number.parseFloat(style.lineHeight),
+          };
+        };
+        return {
+          controller: metrics('.automation-readouts__controller dd'),
+          activeStep: metrics('.automation-readouts__active-step dd'),
+          noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth,
+        };
+      });
+
+    expect(readoutGeometry.noHorizontalOverflow).toBe(true);
+    expect(readoutGeometry.activeStep.scrollWidth).toBeLessThanOrEqual(
+      readoutGeometry.activeStep.clientWidth,
+    );
+    expect(readoutGeometry.activeStep.height).toBeLessThanOrEqual(
+      readoutGeometry.activeStep.lineHeight + 1,
+    );
+    expect(readoutGeometry.controller.scrollWidth).toBeLessThanOrEqual(
+      readoutGeometry.controller.clientWidth,
+    );
+    expect(readoutGeometry.controller.height).toBeLessThanOrEqual(
+      readoutGeometry.controller.lineHeight * 2 + 1,
+    );
+  };
+
+  await verifyAutomationReadouts();
+
+  for (const viewport of [
+    { width: 1536, height: 864 },
+    { width: 1920, height: 1080 },
+    { width: 2560, height: 1440 },
+    { width: 3440, height: 1440 },
+    { width: 3840, height: 2160 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(scenario).toBeVisible();
+    await expect(timeline).toBeVisible();
+    await expect(
+      page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).resolves.toBe(true);
+    await verifyAutomationReadouts();
+  }
 });

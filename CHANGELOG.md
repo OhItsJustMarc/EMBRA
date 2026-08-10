@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Reworked the application header into a compact two-tier operations/display hierarchy:
+  live facility status and run controls lead, while direct Colorway, Motion, and Interaction Mode
+  controls remain available with reduced helper copy and a compact auto-mode resolution label.
 - Hardened display preferences for constrained web views without `matchMedia`; safe desktop
   defaults preserve the HMI when optional browser capabilities are unavailable.
 - Improved the portable static-server diagnostic for port conflicts, kept foreground launcher

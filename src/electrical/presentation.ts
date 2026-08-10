@@ -347,11 +347,14 @@ export function presentElectricalStudio(state: ElectricalRuntimeState): MockStud
 
 function alarmPresentation(alarm: ElectricalAlarmRuntime): MockAlarm {
   return {
+    id: alarm.id,
     severity: alarm.severity,
     title: alarm.title,
     detail: alarm.acknowledged
       ? 'Acknowledged; condition remains active.'
       : 'Active electrical kernel condition.',
+    acknowledged: alarm.acknowledged,
+    source: 'Electrical',
   };
 }
 
