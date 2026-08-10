@@ -544,6 +544,81 @@ test('updates the live electrical faceplate when equipment is selected', async (
   await expect(faceplate.getByRole('button', { name: 'Start Generator A' })).toBeVisible();
 });
 
+test('visually identifies existing faceplate state divergences without changing live state', async ({
+  page,
+}, testInfo) => {
+  const stateCell = (field: 'commanded' | 'physical' | 'indicated' | 'controller-observed') =>
+    page.getByTestId(`faceplate-state-${field}`);
+  const inspector = page.getByTestId('inspector-panel');
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  await page.getByRole('button', { name: /select ups a/i }).click();
+
+  await expect(page.getByTestId('faceplate-divergence-summary')).toHaveCount(0);
+  await expect(stateCell('commanded')).toHaveAttribute('data-divergent', 'false');
+  await expect(stateCell('physical')).toHaveAttribute('data-divergent', 'false');
+  await page.screenshot({ path: testInfo.outputPath('pass3-electrical-agreement-1920x1080.png') });
+
+  await page.getByRole('button', { name: /select main breaker a/i }).click();
+  await inspector.getByRole('tab', { name: 'Commands' }).click();
+  await inspector.getByRole('button', { name: 'Open', exact: true }).click();
+  await inspector.getByRole('tab', { name: 'Overview' }).click();
+
+  const divergenceSummary = page.getByTestId('faceplate-divergence-summary');
+  await expect(divergenceSummary).toContainText('Divergence');
+  await expect(divergenceSummary).toContainText('Commanded differs from Physical');
+  await expect(stateCell('commanded')).toHaveAttribute('data-divergent', 'true');
+  await expect(stateCell('physical')).toHaveAttribute('data-divergent', 'true');
+  await expect(stateCell('indicated')).toHaveAttribute('data-divergent', 'false');
+  await expect(stateCell('controller-observed')).toHaveAttribute('data-divergent', 'false');
+  await page.screenshot({
+    path: testInfo.outputPath('pass3-electrical-commanded-physical-1920x1080.png'),
+  });
+
+  for (const viewport of [
+    { name: '1280x800', width: 1280, height: 800 },
+    { name: '1920x1200-touch', width: 1920, height: 1200 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    if (viewport.name.endsWith('touch')) {
+      await openSettings(page);
+      await page.getByTestId('interaction-selector').selectOption('touch');
+      await closeSettings(page);
+      await expect(page.locator('html')).toHaveAttribute('data-interaction-mode', 'touch');
+    }
+
+    const geometry = await inspector.evaluate((element) => {
+      const summary = element.querySelector<HTMLElement>(
+        '[data-testid="faceplate-divergence-summary"]',
+      );
+      return {
+        inspectorFits: element.scrollWidth <= element.clientWidth + 1,
+        pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+        summaryFits: summary !== null && summary.scrollWidth <= summary.clientWidth + 1,
+      };
+    });
+    expect(geometry.inspectorFits).toBe(true);
+    expect(geometry.pageFits).toBe(true);
+    expect(geometry.summaryFits).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`pass3-electrical-${viewport.name}.png`) });
+  }
+
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await page.getByRole('button', { name: /select control valve/i }).click();
+  await page.getByRole('button', { name: 'Valve false indication' }).click();
+
+  await expect(divergenceSummary).toContainText('Physical differs from Indicated');
+  await expect(stateCell('commanded')).toHaveAttribute('data-divergent', 'false');
+  await expect(stateCell('physical')).toHaveAttribute('data-divergent', 'true');
+  await expect(stateCell('indicated')).toHaveAttribute('data-divergent', 'true');
+  await expect(stateCell('controller-observed')).toHaveAttribute('data-divergent', 'false');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath('pass3-mechanical-valve-1920x1080.png') });
+});
+
 test('renders the operator-first faceplate shell without changing the live equipment projection', async ({
   page,
 }, testInfo) => {
@@ -1770,6 +1845,9 @@ test('activates, clears, and resets valve false indication through the Mechanica
   await expect(stateValue('Physical')).toHaveText('100% open');
   await expect(stateValue('Indicated')).toHaveText('0% open');
   await expect(stateValue('Controller observed')).toHaveText('100% open');
+  await expect(page.getByTestId('faceplate-divergence-summary')).toContainText(
+    'Physical differs from Indicated',
+  );
   await expect(alarms).toContainText('Valve position disagreement');
   await expect(timeline).toContainText('Failure activated: valve-false-indication');
   await expect(timeline).toContainText('Alarm Activated');
@@ -1777,6 +1855,7 @@ test('activates, clears, and resets valve false indication through the Mechanica
 
   await page.getByRole('button', { name: 'Clear Valve false indication' }).click();
   await expect(stateValue('Indicated')).toHaveText('100% open');
+  await expect(page.getByTestId('faceplate-divergence-summary')).toHaveCount(0);
   await expect(alarms).not.toContainText('Valve position disagreement');
   await expect(timeline).toContainText('Failure Cleared');
   await expect(timeline).toContainText('Alarm Cleared');
@@ -1790,6 +1869,7 @@ test('activates, clears, and resets valve false indication through the Mechanica
   await expect(stateValue('Physical')).toHaveText('100% open');
   await expect(stateValue('Indicated')).toHaveText('100% open');
   await expect(stateValue('Controller observed')).toHaveText('100% open');
+  await expect(page.getByTestId('faceplate-divergence-summary')).toHaveCount(0);
   await expect(alarms).not.toContainText('Valve position disagreement');
 });
 

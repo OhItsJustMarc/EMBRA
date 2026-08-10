@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import { getEquipmentTag, getEquipmentToneLabel } from '@/app/hmiPresentation';
+import {
+  getEquipmentTag,
+  getEquipmentToneLabel,
+  getFaceplateStateDivergences,
+  type FaceplateStateField,
+} from '@/app/hmiPresentation';
 import type { MockEquipment, MockStudio } from '@/app/mockStudio';
 
 type FaceplateTab = 'overview' | 'commands' | 'interlocks' | 'alarms';
@@ -37,6 +42,32 @@ export function EquipmentFaceplate({
 }: EquipmentFaceplateProps): React.JSX.Element {
   const toneLabel = getEquipmentToneLabel(equipment);
   const primaryState = equipment.status.toLocaleUpperCase();
+  const stateDivergences = getFaceplateStateDivergences(equipment);
+  const divergentFields = new Set<FaceplateStateField>(
+    stateDivergences.flatMap((divergence) => divergence.fields),
+  );
+  const stateMatrix = [
+    {
+      field: 'commanded' as const,
+      label: 'Commanded',
+      value: equipment.commandedState ?? 'Not applicable',
+    },
+    {
+      field: 'physical' as const,
+      label: 'Physical',
+      value: equipment.physicalState ?? equipment.status,
+    },
+    {
+      field: 'indicated' as const,
+      label: 'Indicated',
+      value: equipment.indicatedState ?? equipment.status,
+    },
+    {
+      field: 'controller-observed' as const,
+      label: 'Controller observed',
+      value: equipment.controllerObservedState ?? 'Mock display',
+    },
+  ];
   const [activeTab, setActiveTab] = useState<FaceplateTab>('overview');
   const toggleReference = useRef<HTMLButtonElement>(null);
   const tabReferences = useRef<Partial<Record<FaceplateTab, HTMLButtonElement | null>>>({});
@@ -193,40 +224,48 @@ export function EquipmentFaceplate({
             >
               <section className="faceplate-section" aria-labelledby="faceplate-status-heading">
                 <h3 id="faceplate-status-heading">Status</h3>
-                <dl className="faceplate-state-matrix" data-testid="faceplate-state-matrix">
-                  <div>
-                    <dt>Commanded</dt>
-                    <dd
-                      className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
-                    >
-                      {equipment.commandedState ?? 'Not applicable'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Physical</dt>
-                    <dd
-                      className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
-                    >
-                      {equipment.physicalState ?? equipment.status}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Indicated</dt>
-                    <dd
-                      className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
-                    >
-                      {equipment.indicatedState ?? equipment.status}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Controller observed</dt>
-                    <dd
-                      className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
-                    >
-                      {equipment.controllerObservedState ?? 'Mock display'}
-                    </dd>
-                  </div>
+                <dl
+                  className="faceplate-state-matrix"
+                  data-testid="faceplate-state-matrix"
+                  aria-describedby={
+                    stateDivergences.length === 0 ? undefined : 'faceplate-divergence-summary'
+                  }
+                >
+                  {stateMatrix.map((state) => {
+                    const diverges = divergentFields.has(state.field);
+
+                    return (
+                      <div
+                        key={state.field}
+                        className={`faceplate-state-matrix__cell${diverges ? ' is-divergent' : ''}`}
+                        data-divergent={diverges}
+                        data-testid={`faceplate-state-${state.field}`}
+                      >
+                        <dt>{state.label}</dt>
+                        <dd
+                          className={`faceplate-state-value faceplate-state-value--${equipment.tone}`}
+                        >
+                          {state.value}
+                        </dd>
+                      </div>
+                    );
+                  })}
                 </dl>
+                {stateDivergences.length === 0 ? null : (
+                  <div
+                    id="faceplate-divergence-summary"
+                    className="faceplate-divergence-summary"
+                    data-testid="faceplate-divergence-summary"
+                    role="status"
+                  >
+                    <span className="technical-label">Divergence</span>
+                    <ul>
+                      {stateDivergences.map((divergence) => (
+                        <li key={divergence.id}>{divergence.label}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <dl
                   className="faceplate-status-details key-value-list key-value-list--prose"
                   data-testid="faceplate-status-details"

@@ -3737,6 +3737,49 @@ a:focus-visible,
   border-bottom: 0;
 }
 
+.faceplate-state-matrix__cell.is-divergent {
+  position: relative;
+  background: color-mix(in srgb, var(--state-warning-surface) 78%, var(--surface-2));
+  box-shadow: inset 3px 0 0 var(--state-warning);
+}
+
+.faceplate-state-matrix__cell.is-divergent::after {
+  position: absolute;
+  inset-block-start: 0.32rem;
+  inset-inline-end: 0.38rem;
+  content: 'DIVERGES';
+  color: var(--state-warning-text);
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.faceplate-divergence-summary {
+  display: grid;
+  gap: 0.28rem;
+  margin: 0;
+  padding: 0.48rem 0.58rem;
+  border-inline-start: 3px solid var(--state-warning);
+  background: var(--state-warning-surface);
+}
+
+.faceplate-divergence-summary .technical-label {
+  color: var(--state-warning-text);
+}
+
+.faceplate-divergence-summary ul {
+  display: grid;
+  gap: 0.12rem;
+  margin: 0;
+  padding: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-xs);
+  font-weight: 760;
+  line-height: 1.25;
+  list-style: none;
+}
+
 .faceplate-state-matrix dt,
 .faceplate-status-details dt {
   color: var(--text-muted);
