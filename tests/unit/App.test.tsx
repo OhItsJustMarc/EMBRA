@@ -7,11 +7,13 @@ describe('App', () => {
     const markup = renderToStaticMarkup(<App />);
 
     expect(markup).toContain('Electrical Studio');
-    expect(markup).toContain('Colorway');
-    expect(markup).toContain('Display');
-    expect(markup).toContain('Auto → Desktop');
-    expect(markup).toContain('Command Gold');
-    expect(markup).toContain('Indigo Command');
+    expect(markup).toContain('Settings');
+    expect(markup).toContain('Clear');
+    expect(markup).toContain('No active alarms');
+    expect(markup).not.toContain('Colorway');
+    expect(markup).not.toContain('Display');
+    expect(markup).not.toContain('Command Gold');
+    expect(markup).not.toContain('Indigo Command');
     expect(markup).not.toContain('Matrix Green');
     expect(markup).toContain('Utility A');
     expect(markup).toContain('Operating state');

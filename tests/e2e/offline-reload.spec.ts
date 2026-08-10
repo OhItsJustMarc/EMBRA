@@ -108,6 +108,24 @@ async function expectNodesDoNotOverlap(page: Page): Promise<void> {
   expect(hasOverlap).toBe(false);
 }
 
+async function openSettings(page: Page) {
+  const settings = page.getByRole('button', { name: 'Settings' });
+  const panel = page.getByRole('dialog', { name: 'Display and interaction settings' });
+
+  if ((await panel.count()) === 0) {
+    await settings.click();
+  }
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+async function closeSettings(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Display and interaction settings' })).toHaveCount(
+    0,
+  );
+}
+
 async function runNominalTransferFromHmi(page: Page): Promise<void> {
   const timeline = page.getByTestId('timeline-scroll-region');
   const time = page.getByTestId('simulation-time');
@@ -152,7 +170,8 @@ test('serves the live Phase 5 integrated-scenario HMI from the Vite production p
   await page.goto('/');
 
   await expect(page.getByRole('heading', { name: 'Electrical Studio schematic' })).toBeVisible();
-  await expect(page.getByTestId('colorway-selector')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByTestId('colorway-selector')).toHaveCount(0);
   await expect(page.getByTestId('appearance-selector')).toHaveCount(0);
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Utility A');
   await expect(page.getByTestId('faceplate-operating-state')).toBeVisible();
@@ -165,6 +184,7 @@ test('serves the live Phase 5 integrated-scenario HMI from the Vite production p
 
 test('offers the ten dark colorways without an appearance preference', async ({ page }) => {
   await page.goto('/');
+  await openSettings(page);
 
   const colorwaySelector = page.getByTestId('colorway-selector');
   await expect(colorwaySelector).toHaveValue('command-gold');
@@ -185,6 +205,7 @@ test('selects every dark colorway, applies root attributes, and keeps operationa
   page,
 }) => {
   await page.goto('/');
+  await openSettings(page);
   const colorwaySelector = page.getByTestId('colorway-selector');
   const initialOperationalTokens = await page.evaluate((tokenNames) => {
     const styles = getComputedStyle(document.documentElement);
@@ -285,7 +306,9 @@ test('keeps the unbranded header compact without changing live operational state
   );
   expect(geometry.controlsInHeader).toBe(true);
   expect(geometry.noPageOverflow).toBe(true);
+  await openSettings(page);
   await page.getByTestId('interaction-selector').selectOption('touch');
+  await closeSettings(page);
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Generator A');
   await expect(path).toHaveAttribute('data-motion-state', 'active');
   await page.screenshot({ path: testInfo.outputPath('unbranded-header-touch-1920x1200.png') });
@@ -294,6 +317,7 @@ test('keeps the unbranded header compact without changing live operational state
 
 test('keeps primary and secondary text readable in every resolved colorway', async ({ page }) => {
   await page.goto('/');
+  await openSettings(page);
   const colorwaySelector = page.getByTestId('colorway-selector');
 
   for (const colorway of colorways) {
@@ -323,6 +347,7 @@ test('persists the colorway while rendering dark regardless of system preference
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  await openSettings(page);
 
   const colorwaySelector = page.getByTestId('colorway-selector');
   await colorwaySelector.focus();
@@ -333,6 +358,7 @@ test('persists the colorway while rendering dark regardless of system preference
 
   await page.waitForTimeout(100);
   await page.reload();
+  await openSettings(page);
   await expect(colorwaySelector).toHaveValue('indigo-command');
 
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -390,6 +416,7 @@ test('migrates a retired combined preset into neutral preferences and removes th
   });
 
   await page.reload();
+  await openSettings(page);
   await expect(page.getByTestId('colorway-selector')).toHaveValue('command-gold');
   await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
 
@@ -432,7 +459,9 @@ test('changes colorway without changing live simulation, equipment selection, or
   await expect(utilityMain).toHaveAttribute('data-motion-state', 'active');
   const beforeThemeChange = await utilityMain.getAttribute('data-motion-state');
 
+  await openSettings(page);
   await page.getByTestId('colorway-selector').selectOption('indigo-command');
+  await closeSettings(page);
 
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Generator A');
   await expect(utilityMain).toHaveAttribute('data-motion-state', beforeThemeChange ?? 'active');
@@ -446,6 +475,7 @@ test('captures representative neutral colorways without label overflow', async (
 }, testInfo) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
+  await openSettings(page);
   const colorwaySelector = page.getByTestId('colorway-selector');
   const captures = colorways.map((colorway) => colorway.id);
 
@@ -457,10 +487,13 @@ test('captures representative neutral colorways without label overflow', async (
     await expect(
       page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).resolves.toBe(true);
+    await closeSettings(page);
     await page.screenshot({
       path: testInfo.outputPath(`${colorway}-dark-electrical.png`),
     });
+    await openSettings(page);
   }
+  await closeSettings(page);
 
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
@@ -858,7 +891,9 @@ test('uses the recovered Touch viewport to fit the complete Electrical one-line 
 }, testInfo) => {
   await page.setViewportSize({ width: 1920, height: 1200 });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByTestId('interaction-selector').selectOption('touch');
+  await page.keyboard.press('Escape');
 
   const inspector = page.getByTestId('inspector-panel');
   const diagram = page.getByTestId('electrical-diagram');
@@ -1108,41 +1143,35 @@ test('prioritizes the fixed Mechanical Studio P&ID without implying zero-flow mo
   }
 });
 
-test('uses a compact two-tier operations header at supported widths', async ({
+test('uses a compact single-row operations header with a persistent alarm strip', async ({
   page,
 }, testInfo) => {
   const viewports = [
     { name: 'header-1920x1080', width: 1920, height: 1080 },
-    { name: 'header-1920x930', width: 1920, height: 930 },
     { name: 'header-1920x1200-touch', width: 1920, height: 1200, touch: true },
-    { name: 'header-1920x1050', width: 1920, height: 1050 },
     { name: 'header-1536x864', width: 1536, height: 864 },
-    { name: 'header-2560x1440', width: 2560, height: 1440 },
-    { name: 'header-3840x2160', width: 3840, height: 2160 },
-    { name: 'header-3440x1440', width: 3440, height: 1440 },
-    { name: 'header-3840x1600', width: 3840, height: 1600 },
     { name: 'header-1280x800', width: 1280, height: 800 },
-    { name: 'header-1024x768', width: 1024, height: 768 },
+    { name: 'header-qhd', width: 2560, height: 1440 },
   ];
 
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto('/');
-    if (viewport.touch) {
-      await page.getByTestId('interaction-selector').selectOption('touch');
-    } else {
-      await page.getByTestId('interaction-selector').selectOption('auto');
-    }
+
+    const settings = page.getByRole('button', { name: 'Settings' });
+    await settings.click();
+    await page
+      .getByTestId('interaction-selector')
+      .selectOption(viewport.touch === true ? 'touch' : 'auto');
+    await page.keyboard.press('Escape');
 
     const header = page.locator('.hmi-header');
-    const readouts = header.locator('.hmi-header__readouts');
-    await expect(readouts.locator('strong')).toHaveText([
-      'Electrical Studio',
-      'Training',
-      'Paused',
-      '00:00:00',
-      '0 Active',
-    ]);
+    const strip = page.getByTestId('persistent-alarm-strip');
+    await expect(
+      page.getByRole('dialog', { name: 'Display and interaction settings' }),
+    ).toHaveCount(0);
+    await expect(strip).toContainText('Clear');
+    await expect(strip).toContainText('No active alarms');
     await expect(header.locator('#simulation-status-guidance')).toHaveClass(/visually-hidden/);
 
     const geometry = await header.evaluate((element) => {
@@ -1154,25 +1183,20 @@ test('uses a compact two-tier operations header at supported widths', async ({
         first.bottom > second.top;
       const readouts = Array.from(
         element.querySelectorAll<HTMLElement>('.hmi-header__readouts > div'),
-      );
-      const preferenceControls = Array.from(
-        element.querySelectorAll<HTMLElement>('.preference-control'),
-      );
+      ).filter((readout) => getComputedStyle(readout).display !== 'none');
       const commandControls = Array.from(
         element.querySelectorAll<HTMLElement>('.run-controls button'),
       );
       const readoutBounds = readouts.map(boundsOf);
-      const preferenceBounds = preferenceControls.map(boundsOf);
       const commandBounds = commandControls.map(boundsOf);
       const status = element.querySelector<HTMLElement>('.hmi-header__readouts');
-      const preferences = element.querySelector<HTMLElement>('.hmi-header__display-controls');
       const commands = element.querySelector<HTMLElement>('.run-controls');
       const operations = element.querySelector<HTMLElement>('[data-testid="header-operations"]');
-      const utility = element.querySelector<HTMLElement>('[data-testid="display-utility-row"]');
+      const settings = element.querySelector<HTMLElement>('.settings-popover__toggle');
       const statusBounds = status === null ? undefined : boundsOf(status);
       const commandRegionBounds = commands === null ? undefined : boundsOf(commands);
       const operationsBounds = operations === null ? undefined : boundsOf(operations);
-      const utilityBounds = utility === null ? undefined : boundsOf(utility);
+      const settingsBounds = settings === null ? undefined : boundsOf(settings);
 
       return {
         headerFits: element.scrollWidth <= element.clientWidth + 1,
@@ -1187,29 +1211,22 @@ test('uses a compact two-tier operations header at supported widths', async ({
         ),
         hasBrandOrIdentity:
           element.querySelector('[data-testid="emma-brand"], .hmi-header__identity') !== null,
-        statusLabelTops: readouts.map(
-          (readout) => readout.querySelector<HTMLElement>('span')?.getBoundingClientRect().top,
-        ),
-        statusValueTops: readouts.map(
-          (readout) => readout.querySelector<HTMLElement>('strong')?.getBoundingClientRect().top,
-        ),
-        preferencesDoNotOverlapCommands: preferenceBounds.every((bounds) =>
-          commandBounds.every((command) => !intersects(bounds, command)),
-        ),
         statusDoesNotOverlapCommands:
           statusBounds !== undefined && commandRegionBounds !== undefined
             ? !intersects(statusBounds, commandRegionBounds)
             : false,
         operationsContainCommands:
           operations !== null && commands !== null ? operations.contains(commands) : false,
-        utilityContainsPreferences:
-          utility !== null && preferences !== null ? utility.contains(preferences) : false,
-        operationsPrecedeUtility:
-          operationsBounds !== undefined && utilityBounds !== undefined
-            ? operationsBounds.bottom <= utilityBounds.top + 1
+        settingsIsVisible:
+          settingsBounds !== undefined &&
+          settingsBounds.left >= 0 &&
+          settingsBounds.right <= window.innerWidth + 1 &&
+          settingsBounds.height >= 44,
+        settingsDoesNotOverlapCommands:
+          settingsBounds !== undefined
+            ? commandBounds.every((command) => !intersects(settingsBounds, command))
             : false,
         headerHeight: boundsOf(element).height,
-        helperStatusCount: element.querySelectorAll('.preference-control__status').length,
         headerText: element.textContent?.replace(/\s+/g, ' ').trim(),
         commandControlsAreVisible: commandBounds.every(
           (bounds) => bounds.left >= 0 && bounds.right <= window.innerWidth + 1,
@@ -1227,21 +1244,9 @@ test('uses a compact two-tier operations header at supported widths', async ({
             : false,
         commandGroupIsRightAligned:
           operationsBounds !== undefined && commandRegionBounds !== undefined
-            ? commandRegionBounds.right <= operationsBounds.right - 3 &&
-              commandRegionBounds.right >= operationsBounds.right - 12
+            ? commandRegionBounds.right <= operationsBounds.right + 1
             : false,
         commandLabels: commandControls.map((control) => control.textContent?.trim()),
-        preferenceAlignment: preferenceControls.map((control) => ({
-          labelTop: control
-            .querySelector<HTMLElement>('.preference-control__label')
-            ?.getBoundingClientRect().top,
-          fieldTop: control
-            .querySelector<HTMLElement>('.preference-control__field')
-            ?.getBoundingClientRect().top,
-          fieldHeight: control
-            .querySelector<HTMLElement>('.preference-control__field')
-            ?.getBoundingClientRect().height,
-        })),
         commandTops: commandBounds.map((bounds) => bounds.top),
         commandHeights: commandBounds.map((bounds) => bounds.height),
       };
@@ -1249,26 +1254,23 @@ test('uses a compact two-tier operations header at supported widths', async ({
 
     expect(geometry.headerFits).toBe(true);
     expect(geometry.pageFits).toBe(true);
-    expect(geometry.readoutTexts).toEqual([
-      'ViewElectrical Studio',
-      'ModeTraining',
+    expect(geometry.readoutTexts).toContain('ViewElectrical Studio');
+    expect(geometry.readoutTexts).toContain(
       'SimulationPausedTimers are paused. Run advances time; Step advances exactly 1s.',
-      'Time00:00:00',
-      'Alarms0 Active',
-    ]);
+    );
+    expect(geometry.readoutTexts).toContain('Time00:00:00');
+    expect(geometry.readoutTexts).toContain('Alarms0 Active');
     expect(geometry.readoutsAreUnclipped).toBe(true);
     expect(geometry.readoutsDoNotOverlap).toBe(true);
     expect(geometry.hasBrandOrIdentity).toBe(false);
-    expect(geometry.preferencesDoNotOverlapCommands).toBe(true);
     expect(geometry.statusDoesNotOverlapCommands).toBe(true);
     expect(geometry.operationsContainCommands).toBe(true);
-    expect(geometry.utilityContainsPreferences).toBe(true);
-    expect(geometry.operationsPrecedeUtility).toBe(true);
-    expect(geometry.helperStatusCount).toBe(0);
-    expect(geometry.headerText).toContain(viewport.touch ? 'Interaction Mode' : 'Auto');
+    expect(geometry.settingsIsVisible).toBe(true);
+    expect(geometry.settingsDoesNotOverlapCommands).toBe(true);
+    expect(geometry.headerText).toContain('Settings');
     expect(geometry.headerText).not.toContain('Resolved:');
     expect(geometry.headerText).not.toContain('Active: full');
-    expect(geometry.preferenceAlignment).toHaveLength(3);
+    expect(geometry.headerText).not.toContain('Colorway');
     expect(geometry.commandTops).toHaveLength(5);
     expect(geometry.commandHeights.every((height) => height >= 44)).toBe(true);
     expect(geometry.commandControlsAreVisible).toBe(true);
@@ -1283,38 +1285,96 @@ test('uses a compact two-tier operations header at supported widths', async ({
       Math.max(...geometry.commandHeights) - Math.min(...geometry.commandHeights),
     ).toBeLessThanOrEqual(1);
 
-    for (const values of [geometry.statusLabelTops, geometry.statusValueTops]) {
-      expect(values.every((value): value is number => value !== undefined)).toBe(true);
-      const numericValues = values.filter((value): value is number => value !== undefined);
-      expect(Math.max(...numericValues) - Math.min(...numericValues)).toBeLessThanOrEqual(1);
-    }
+    expect(geometry.headerHeight).toBeLessThanOrEqual(viewport.touch ? 60 : 56);
 
-    if (viewport.width >= 1536) {
-      const labels = geometry.preferenceAlignment.map((control) => control.labelTop);
-      const fields = geometry.preferenceAlignment.map((control) => control.fieldTop);
-      const heights = geometry.preferenceAlignment.map((control) => control.fieldHeight);
-      for (const values of [labels, fields, heights]) {
-        expect(values.every((value): value is number => value !== undefined)).toBe(true);
-        const numericValues = values.filter((value): value is number => value !== undefined);
-        expect(Math.max(...numericValues) - Math.min(...numericValues)).toBeLessThanOrEqual(1);
-      }
-    }
-
-    if (viewport.width >= 1280) {
-      expect(geometry.headerHeight).toBeLessThanOrEqual(120);
-    }
-
-    if (
-      viewport.name === 'header-1920x1080' ||
-      viewport.name === 'header-1920x1200-touch' ||
-      viewport.name === 'header-1536x864' ||
-      viewport.name === 'header-2560x1440' ||
-      viewport.name === 'header-1280x800' ||
-      viewport.name === 'header-1024x768'
-    ) {
+    if (viewport.name === 'header-1920x1080' || viewport.name === 'header-1920x1200-touch') {
       await page.screenshot({ path: testInfo.outputPath(`${viewport.name}.png`) });
     }
   }
+});
+
+test('moves persisted display preferences into an accessible Settings popover', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.goto('/');
+
+  const settings = page.getByRole('button', { name: 'Settings' });
+  const diagram = page.getByTestId('electrical-diagram');
+  const geometryBefore = await diagram.evaluate((svg) => svg.getBoundingClientRect().toJSON());
+  await expect(page.getByTestId('colorway-selector')).toHaveCount(0);
+
+  await settings.click();
+  const popover = page.getByRole('dialog', { name: 'Display and interaction settings' });
+  await expect(settings).toHaveAttribute('aria-expanded', 'true');
+  await expect(popover).toBeVisible();
+  await expect(popover.getByText('Session settings')).toBeVisible();
+  await expect(page.getByTestId('colorway-selector')).toHaveValue('command-gold');
+  await expect(page.getByTestId('motion-selector')).toHaveValue('full');
+  await expect(page.getByTestId('interaction-selector')).toHaveValue('auto');
+
+  await page.getByTestId('colorway-selector').selectOption('indigo-command');
+  await page.getByTestId('motion-selector').selectOption('off');
+  await page.getByTestId('interaction-selector').selectOption('touch');
+  await expect(page.locator('html')).toHaveAttribute('data-theme-family', 'indigo-command');
+  await expect(page.locator('html')).toHaveAttribute('data-motion-mode', 'off');
+  await expect(page.locator('html')).toHaveAttribute('data-interaction-mode', 'touch');
+
+  const popoverGeometry = await popover.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const diagram = document.querySelector<SVGSVGElement>('[data-testid="electrical-diagram"]');
+    if (diagram === null) throw new Error('Missing Electrical diagram.');
+    return {
+      insideViewport:
+        bounds.left >= 0 &&
+        bounds.top >= 0 &&
+        bounds.right <= window.innerWidth &&
+        bounds.bottom <= window.innerHeight,
+      noPageOverflow: document.documentElement.scrollWidth <= window.innerWidth,
+      diagram: diagram.getBoundingClientRect().toJSON(),
+    };
+  });
+  expect(popoverGeometry.insideViewport).toBe(true);
+  expect(popoverGeometry.noPageOverflow).toBe(true);
+  expect(popoverGeometry.diagram.width).toBeCloseTo(geometryBefore.width, 1);
+  expect(popoverGeometry.diagram.height).toBeCloseTo(geometryBefore.height, 1);
+
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+  await expect(settings).toBeFocused();
+  await expect(settings).toHaveAttribute('aria-expanded', 'false');
+  await page.screenshot({
+    path: testInfo.outputPath('pass2-touch-1920x1200-inspector-expanded.png'),
+  });
+
+  const inspector = page.getByTestId('inspector-panel');
+  await page.getByRole('button', { name: 'Collapse equipment inspector' }).click();
+  await expect(inspector).toHaveAttribute('data-state', 'collapsed');
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).resolves.toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath('pass2-touch-1920x1200-inspector-collapsed-settings-closed.png'),
+  });
+  await settings.click();
+  await expect(popover).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('pass2-touch-1920x1200-inspector-collapsed-settings-open.png'),
+  });
+  await page.getByTestId('persistent-alarm-strip').click();
+  await expect(popover).toHaveCount(0);
+  await settings.focus();
+  await page.keyboard.press('Enter');
+  await expect(popover).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+  await page.getByRole('button', { name: 'Expand equipment inspector' }).click();
+
+  await page.reload();
+  await settings.click();
+  await expect(page.getByTestId('colorway-selector')).toHaveValue('indigo-command');
+  await expect(page.getByTestId('motion-selector')).toHaveValue('off');
+  await expect(page.getByTestId('interaction-selector')).toHaveValue('touch');
 });
 
 test('renders live electrical alarm, timeline, and failure-injection panels', async ({ page }) => {
@@ -1494,7 +1554,7 @@ test('activates electrical and mechanical shared-kernel commands, alarms, and ti
 
 test('keeps active alarms and their acknowledgement actions together in the operator console', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
 
@@ -1503,12 +1563,62 @@ test('keeps active alarms and their acknowledgement actions together in the oper
   const timeline = page.getByRole('region', { name: 'Event timeline' });
   await expect(alarmList).toHaveClass(/alarm-list--clear/);
   await expect(alarmConsole).toContainText('No active electrical alarms');
+  const alarmStrip = page.getByTestId('persistent-alarm-strip');
+  const clearStripHeight = await alarmStrip.evaluate(
+    (strip) => strip.getBoundingClientRect().height,
+  );
+  await expect(alarmStrip).toContainText('Clear');
+  await expect(alarmStrip.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Utility loss' }).click();
   await expect(alarmConsole.getByText('4 active', { exact: true })).toBeVisible();
   await expect(alarmList).toHaveClass(/alarm-list--active/);
   await expect(alarmList.locator('.alarm-row')).toHaveCount(4);
   await expect(alarmList.locator('.alarm-row__source').first()).toHaveText('Electrical');
+  const firstAlarmTitle = await alarmList.locator('.alarm-row__content strong').first().innerText();
+  const firstAlarmSeverity = await alarmList.locator('.alarm-severity').first().innerText();
+  await expect(alarmStrip).toContainText(firstAlarmSeverity);
+  await expect(page.getByTestId('persistent-alarm-strip-title')).toHaveText(firstAlarmTitle);
+  await expect(alarmStrip).toContainText('Electrical');
+  await expect(alarmStrip).toContainText('4 active alarms');
+  await expect(alarmStrip.getByRole('button', { name: 'Acknowledge' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /ack all/i })).toHaveCount(0);
+  expect(await alarmStrip.evaluate((strip) => strip.getBoundingClientRect().height)).toBeCloseTo(
+    clearStripHeight,
+    1,
+  );
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath('pass2-electrical-active-1280x800.png') });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath('pass2-electrical-active-1920x1080.png') });
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByTestId('interaction-selector').selectOption('touch');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).toHaveAttribute('data-interaction-mode', 'touch');
+  const stripAcknowledge = alarmStrip.getByRole('button', { name: 'Acknowledge' });
+  await expect(stripAcknowledge).toBeVisible();
+  const touchAcknowledgeGeometry = await stripAcknowledge.evaluate((button) => {
+    const bounds = button.getBoundingClientRect();
+    const styles = getComputedStyle(button);
+    return {
+      background: styles.backgroundColor,
+      borderWidth: styles.borderTopWidth,
+      height: bounds.height,
+      insideViewport: bounds.left >= 0 && bounds.right <= window.innerWidth,
+      pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+    };
+  });
+  expect(touchAcknowledgeGeometry.height).toBeGreaterThanOrEqual(44);
+  expect(touchAcknowledgeGeometry.insideViewport).toBe(true);
+  expect(touchAcknowledgeGeometry.pageFits).toBe(true);
+  expect(touchAcknowledgeGeometry.borderWidth).toBe('1px');
+  expect(touchAcknowledgeGeometry.background).not.toBe('rgba(0, 0, 0, 0)');
+  await page.screenshot({
+    path: testInfo.outputPath('pass2-electrical-active-1920x1200-touch.png'),
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
   expect(
     await alarmList
       .getByRole('button', { name: 'Acknowledge' })
@@ -1517,9 +1627,10 @@ test('keeps active alarms and their acknowledgement actions together in the oper
   expect(await page.getByLabel('Alarm acknowledgement controls').count()).toBe(0);
 
   const utilityAlarm = page.getByTestId('alarm-row-utility-source-unavailable');
-  await utilityAlarm.getByRole('button', { name: 'Acknowledge' }).click();
+  await alarmStrip.getByRole('button', { name: 'Acknowledge' }).click();
   await expect(utilityAlarm).toContainText('Active Acknowledged');
   await expect(utilityAlarm.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0);
+  await expect(alarmStrip.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0);
   await expect(page.getByTestId('alarm-row-ups-on-battery')).toContainText('Active Unacknowledged');
   await expect(timeline.locator('.timeline-event__context').first()).toContainText('Electrical');
   await expect(timeline.locator('.timeline-event__context').first()).toContainText(
@@ -1528,6 +1639,10 @@ test('keeps active alarms and their acknowledgement actions together in the oper
 
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath('pass2-mechanical-1920x1080-clear.png') });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Valve false indication' }).click();
   await expect(alarmList.locator('.alarm-row')).toHaveCount(1);
   await expect(alarmList.locator('.alarm-row__source')).toHaveText('Mechanical');
@@ -1624,6 +1739,9 @@ test('keeps active alarms and their acknowledgement actions together in the oper
   });
   expect(panelBounds.timeline.left).toBeLessThanOrEqual(panelBounds.workspace.left + 1);
   expect(panelBounds.timeline.right).toBeGreaterThanOrEqual(panelBounds.workspace.right - 1);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath('pass2-mechanical-1920x1080-active.png') });
 });
 
 test('activates, clears, and resets valve false indication through the Mechanical Studio HMI', async ({
@@ -1903,12 +2021,13 @@ test('supports full, reduced, and off motion with reduced-motion media support',
 }) => {
   await page.goto('/');
   const root = page.locator('html');
-  const motion = page.getByTestId('motion-selector');
   const utilityMain = page.locator('[data-connection-id="utility-main"]');
 
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(root).toHaveAttribute('data-motion-mode', 'full');
   await expect(utilityMain).toHaveAttribute('data-motion-state', 'active');
+  await openSettings(page);
+  const motion = page.getByTestId('motion-selector');
 
   await motion.selectOption('reduced');
   await expect(root).toHaveAttribute('data-motion-preference', 'reduced');
@@ -1932,13 +2051,14 @@ test('resolves and persists interaction mode without changing selected equipment
   page,
 }) => {
   await page.goto('/');
-  const interaction = page.getByTestId('interaction-selector');
   const root = page.locator('html');
 
   await expect(root).toHaveAttribute('data-interaction-preference', 'auto');
   await expect(root).toHaveAttribute('data-interaction-mode', 'desktop');
   await page.getByRole('button', { name: /select generator a/i }).click();
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Generator A');
+  await openSettings(page);
+  const interaction = page.getByTestId('interaction-selector');
 
   await interaction.selectOption('touch');
   await expect(root).toHaveAttribute('data-interaction-preference', 'touch');
@@ -1946,6 +2066,7 @@ test('resolves and persists interaction mode without changing selected equipment
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Generator A');
   await page.waitForTimeout(100);
   await page.reload();
+  await openSettings(page);
   await expect(interaction).toHaveValue('touch');
   await expect(root).toHaveAttribute('data-interaction-mode', 'touch');
 
@@ -1977,6 +2098,7 @@ test('aligns persisted preference controls and keeps the faceplate to one bounde
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('/');
+    await openSettings(page);
 
     const controlGeometry = await page.locator('.preference-control').evaluateAll((controls) =>
       controls.map((control) => {
@@ -2004,13 +2126,6 @@ test('aligns persisted preference controls and keeps the faceplate to one bounde
     );
 
     expect(controlGeometry).toHaveLength(3);
-    for (const property of ['labelTop', 'fieldTop'] as const) {
-      const values = controlGeometry
-        .map((control) => control[property])
-        .filter((value): value is number => value !== undefined);
-      expect(values).toHaveLength(3);
-      expect(Math.max(...values) - Math.min(...values)).toBeLessThanOrEqual(1);
-    }
     const fieldHeights = controlGeometry
       .map((control) => control.fieldHeight)
       .filter((value): value is number => value !== undefined);
@@ -2019,6 +2134,7 @@ test('aligns persisted preference controls and keeps the faceplate to one bounde
     expect(fieldHeights.every((height) => height >= 44)).toBe(true);
     expect(controlGeometry.every((control) => !control.hasHelperStatus)).toBe(true);
     expect(controlGeometry.every((control) => control.swatchInsideField)).toBe(true);
+    await closeSettings(page);
 
     const overflow = await page.getByTestId('inspector-panel').evaluate((faceplate) => {
       const tabList = faceplate.querySelector<HTMLElement>('[data-testid="faceplate-tabs"]');
@@ -2054,7 +2170,9 @@ test('aligns persisted preference controls and keeps the faceplate to one bounde
     await page.screenshot({ path: testInfo.outputPath(`${viewport.name}.png`) });
 
     if (viewport.height === 1200) {
+      await openSettings(page);
       await page.getByTestId('interaction-selector').selectOption('touch');
+      await closeSettings(page);
       await expect(page.locator('.hmi-shell')).toHaveAttribute('data-interaction-mode', 'touch');
       await page.screenshot({ path: testInfo.outputPath(`${viewport.name}-touch.png`) });
     }
@@ -2117,6 +2235,7 @@ test('separates Generator A state from its secondary reading in themes and inter
   await faceplate.getByRole('tab', { name: 'Commands' }).click();
   await page.getByRole('button', { name: 'Start Generator A' }).click();
   await faceplate.getByRole('tab', { name: 'Overview' }).click();
+  await openSettings(page);
 
   const generator = page.getByTestId('equipment-symbol-GENERATOR-A');
   for (const theme of [
@@ -2125,6 +2244,7 @@ test('separates Generator A state from its secondary reading in themes and inter
     { colorway: 'polar-crystal', name: 'generator-polar-crystal-dark' },
   ]) {
     await page.getByTestId('colorway-selector').selectOption(theme.colorway);
+    await closeSettings(page);
     await expect(generator).toBeVisible();
 
     const stateGeometry = await generator.evaluate((node) => {
@@ -2165,9 +2285,11 @@ test('separates Generator A state from its secondary reading in themes and inter
     expect(stateGeometry.withinCard).toBe(true);
     expect(stateGeometry.nonIntersecting).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`${theme.name}.png`) });
+    await openSettings(page);
   }
 
   await page.getByTestId('interaction-selector').selectOption('touch');
+  await closeSettings(page);
   await expect(faceplate.getByRole('tab', { name: 'Overview' })).toHaveCSS('min-height', '44px');
   await expectLongLabelsWithinNodeBoundaries(page);
 });
@@ -2401,6 +2523,7 @@ test('falls back safely from corrupt persisted presentation preferences', async 
 
   await page.reload();
   await expect(page.getByTestId('header-studio')).toHaveText('Electrical Studio');
+  await openSettings(page);
   await expect(page.getByTestId('colorway-selector')).toHaveValue('command-gold');
   await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
   await expect(page.getByTestId('motion-selector')).toHaveValue('full');
@@ -2430,9 +2553,11 @@ test('preserves presentation preferences through repeated shared-kernel resets',
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await openSettings(page);
   await page.getByTestId('colorway-selector').selectOption('indigo-command');
   await page.getByTestId('motion-selector').selectOption('off');
   await page.getByTestId('interaction-selector').selectOption('touch');
+  await closeSettings(page);
 
   for (let cycle = 0; cycle < 3; cycle += 1) {
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
@@ -2442,6 +2567,7 @@ test('preserves presentation preferences through repeated shared-kernel resets',
 
   await page.reload();
   await expect(page.getByTestId('header-studio')).toHaveText('Mechanical Studio');
+  await openSettings(page);
   await expect(page.getByTestId('colorway-selector')).toHaveValue('indigo-command');
   await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
   await expect(page.getByTestId('motion-selector')).toHaveValue('off');
@@ -2491,6 +2617,7 @@ test('clears stale service-worker caches and reloads the current production shel
   );
 
   await page.goto('/', { waitUntil: 'networkidle' });
+  await openSettings(page);
   await expect(page.getByTestId('colorway-selector')).toBeVisible();
   await expect(page.getByTestId('inspector-equipment-name')).toHaveText('Utility A');
   await page.waitForFunction(

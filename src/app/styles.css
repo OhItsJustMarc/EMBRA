@@ -1703,6 +1703,306 @@ a:focus-visible,
   border-color: var(--border-interactive);
 }
 
+/* Phase 6 - Claude Adoption Pass 2: compact operational header and alarm strip. */
+.hmi-header {
+  display: block;
+  min-block-size: 0;
+  padding: 0;
+}
+
+.hmi-header__operations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: clamp(0.35rem, 0.65vw, 0.75rem);
+  align-items: center;
+  min-block-size: 52px;
+  padding: 0.25rem clamp(0.45rem, 0.8vw, 1rem);
+}
+
+.hmi-header__readouts {
+  display: grid;
+  grid-template-columns:
+    minmax(5.5rem, 1.25fr) minmax(4.4rem, 0.75fr) minmax(5.9rem, 1fr) minmax(4.8rem, 0.75fr)
+    minmax(5.15rem, 0.8fr);
+  gap: clamp(0.25rem, 0.5vw, 0.55rem);
+  min-inline-size: 0;
+}
+
+.hmi-header__readout {
+  display: grid;
+  grid-template-rows: auto minmax(1.75rem, auto);
+  gap: 0.08rem;
+  min-inline-size: 0;
+}
+
+.hmi-header__readouts span {
+  min-block-size: 0;
+  font-size: var(--fs-micro);
+  line-height: 1;
+}
+
+.hmi-header__readouts strong {
+  min-block-size: 1.75rem;
+  font-size: var(--fs-sm);
+}
+
+.hmi-header__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+  align-items: center;
+  min-inline-size: max-content;
+}
+
+.run-controls {
+  gap: 0.2rem;
+  min-inline-size: max-content;
+}
+
+.run-controls .run-control {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: clamp(0.36rem, 0.42vw, 0.52rem);
+}
+
+.settings-popover {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.settings-popover__toggle {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 0.45rem;
+  border: 1px solid var(--border-interactive);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: 760;
+}
+
+.settings-popover__toggle:hover,
+.settings-popover__toggle[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.settings-popover__toggle svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: currentColor;
+}
+
+.settings-popover__panel {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  inline-size: min(25rem, calc(100vw - 1rem));
+  padding: var(--sp-3);
+  border: 1px solid var(--border-interactive);
+  background: var(--surface-1);
+  box-shadow: 0 0.9rem 2rem color-mix(in srgb, var(--canvas) 72%, transparent);
+}
+
+.settings-popover__panel > .technical-label {
+  margin: 0 0 var(--sp-3);
+}
+
+.settings-popover__preferences,
+.settings-popover__preferences .display-preferences {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.settings-popover__preferences .preference-control {
+  grid-template-rows: 0.8rem 44px;
+}
+
+.settings-popover__preferences .preference-control__label {
+  overflow: visible;
+  font-size: var(--fs-micro);
+  line-height: 0.8rem;
+  text-overflow: clip;
+}
+
+.settings-popover__preferences .preference-control__field {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.settings-popover__preferences select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+}
+
+.persistent-alarm-strip {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content auto;
+  gap: var(--sp-2);
+  align-items: center;
+  min-block-size: 52px;
+  padding: 0.25rem clamp(0.45rem, 0.8vw, 1rem);
+  border-block-end: 1px solid var(--border-divider);
+  border-inline-start: 3px solid var(--state-warning);
+  background: var(--state-warning-surface);
+}
+
+.persistent-alarm-strip[data-severity='critical'] {
+  border-inline-start-color: var(--state-alarm);
+  background: var(--state-alarm-surface);
+}
+
+.persistent-alarm-strip[data-severity='advisory'],
+.persistent-alarm-strip[data-severity='info'] {
+  border-inline-start-color: var(--state-normal);
+}
+
+.persistent-alarm-strip.is-clear {
+  border-inline-start-color: var(--state-energized);
+  background: var(--surface-1);
+}
+
+.persistent-alarm-strip__severity {
+  padding: 0.22rem var(--sp-2);
+  border: 1px solid currentColor;
+  color: var(--state-warning-text);
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.persistent-alarm-strip[data-severity='critical'] .persistent-alarm-strip__severity {
+  color: var(--state-alarm);
+}
+
+.persistent-alarm-strip.is-clear .persistent-alarm-strip__severity {
+  color: var(--state-energized);
+}
+
+.persistent-alarm-strip strong {
+  min-inline-size: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.persistent-alarm-strip__source,
+.persistent-alarm-strip__count,
+.persistent-alarm-strip__detail {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.persistent-alarm-strip__source {
+  color: var(--text-secondary);
+  font-weight: 760;
+  text-transform: uppercase;
+}
+
+.persistent-alarm-strip__ack {
+  min-inline-size: 7.25rem;
+  min-block-size: 44px;
+  border: 1px solid var(--state-warning);
+  background: var(--surface-2);
+  color: var(--state-warning-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state-warning) 30%, transparent);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+
+.persistent-alarm-strip[data-severity='critical'] .persistent-alarm-strip__ack {
+  border-color: var(--state-alarm);
+  color: var(--state-alarm-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state-alarm) 30%, transparent);
+}
+
+.persistent-alarm-strip__ack:hover {
+  border-color: var(--state-warning-text);
+  background: color-mix(in srgb, var(--surface-2) 82%, var(--state-warning) 18%);
+}
+
+.persistent-alarm-strip[data-severity='critical'] .persistent-alarm-strip__ack:hover {
+  border-color: var(--state-alarm-text);
+  background: color-mix(in srgb, var(--surface-2) 84%, var(--state-alarm) 16%);
+}
+
+.persistent-alarm-strip__ack:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1360px) {
+  .hmi-header__readout--mode {
+    display: none !important;
+  }
+
+  .hmi-header__readouts {
+    grid-template-columns: minmax(5.5rem, 1.2fr) minmax(5.9rem, 1fr) minmax(4.8rem, 0.75fr) minmax(
+        5.15rem,
+        0.8fr
+      );
+  }
+}
+
+@media (max-width: 900px) {
+  .hmi-header__readout--view {
+    display: none;
+  }
+
+  .hmi-header__readouts {
+    grid-template-columns: minmax(5.9rem, 1fr) minmax(4.8rem, 0.75fr) minmax(5.15rem, 0.8fr);
+  }
+
+  .settings-popover__toggle span {
+    display: none;
+  }
+
+  .persistent-alarm-strip {
+    grid-template-columns: max-content minmax(0, 1fr) max-content auto;
+  }
+
+  .persistent-alarm-strip__source {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .hmi-header__readout--time {
+    display: none;
+  }
+
+  .hmi-header__operations {
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+  }
+
+  .run-controls .run-control {
+    padding-inline: 0.28rem;
+    font-size: var(--fs-micro);
+  }
+
+  .persistent-alarm-strip {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+  }
+
+  .persistent-alarm-strip__count,
+  .persistent-alarm-strip__detail {
+    display: none;
+  }
+}
+
 .hmi-header,
 .release-footer,
 .studio-navigation,
@@ -4251,5 +4551,131 @@ a:focus-visible,
   .automation-readouts__active-step dd {
     font-size: var(--fs-sm);
     letter-spacing: -0.025em;
+  }
+}
+
+/* Phase 6 - Claude Adoption Pass 2 final cascade: one compact operations row. */
+.hmi-header {
+  display: block;
+  min-block-size: 0;
+  padding: 0;
+}
+
+.hmi-header__operations {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: clamp(0.35rem, 0.65vw, 0.75rem);
+  min-block-size: 52px;
+  padding: 0.25rem clamp(0.45rem, 0.8vw, 1rem);
+}
+
+.hmi-header__readouts {
+  grid-template-columns:
+    minmax(5.5rem, 1.25fr) minmax(4.4rem, 0.75fr) minmax(5.9rem, 1fr) minmax(4.8rem, 0.75fr)
+    minmax(5.15rem, 0.8fr);
+  gap: clamp(0.25rem, 0.5vw, 0.55rem);
+  inline-size: auto;
+}
+
+.hmi-header__readouts > .hmi-header__readout {
+  grid-template-rows: auto minmax(1.75rem, auto);
+  gap: 0.08rem;
+}
+
+.hmi-header__readouts span {
+  min-block-size: 0;
+  font-size: var(--fs-micro);
+  line-height: 1;
+}
+
+.hmi-header__readouts strong {
+  min-block-size: 1.75rem;
+  font-size: var(--fs-sm);
+}
+
+.hmi-header__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.3rem;
+  align-items: center;
+  min-inline-size: max-content;
+}
+
+.hmi-header__actions .run-controls {
+  gap: 0.2rem;
+  min-inline-size: max-content;
+}
+
+.hmi-header__actions .run-controls .run-control {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: clamp(0.36rem, 0.42vw, 0.52rem);
+}
+
+.settings-popover__preferences .display-preferences {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.settings-popover__preferences .preference-control {
+  grid-template-rows: 0.8rem 44px;
+  min-inline-size: 0;
+}
+
+.settings-popover__preferences .preference-control__label {
+  overflow: visible;
+  font-size: var(--fs-micro);
+  line-height: 0.8rem;
+  text-overflow: clip;
+}
+
+.settings-popover__preferences .preference-control__field,
+.settings-popover__preferences .preference-control__field select {
+  min-block-size: 44px;
+}
+
+.persistent-alarm-strip {
+  block-size: 53px;
+}
+
+@media (max-width: 1360px) {
+  .hmi-header__readout--mode {
+    display: none;
+  }
+
+  .hmi-header__readouts {
+    grid-template-columns: minmax(5.5rem, 1.2fr) minmax(5.9rem, 1fr) minmax(4.8rem, 0.75fr) minmax(
+        5.15rem,
+        0.8fr
+      );
+  }
+}
+
+@media (max-width: 900px) {
+  .hmi-header__readout--view {
+    display: none;
+  }
+
+  .hmi-header__readouts {
+    grid-template-columns: minmax(5.9rem, 1fr) minmax(4.8rem, 0.75fr) minmax(5.15rem, 0.8fr);
+  }
+
+  .settings-popover__toggle span {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .hmi-header__readout--time {
+    display: none;
+  }
+
+  .hmi-header__operations {
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+  }
+
+  .hmi-header__actions .run-controls .run-control {
+    padding-inline: 0.28rem;
+    font-size: var(--fs-micro);
   }
 }

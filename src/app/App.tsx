@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { EquipmentFaceplate } from '@/app/components/EquipmentFaceplate';
 import { DisplayPreferences } from '@/app/components/DisplayPreferences';
+import { PersistentAlarmStrip } from '@/app/components/PersistentAlarmStrip';
 import { ScenarioPanel } from '@/app/components/ScenarioPanel';
+import { SettingsPopover } from '@/app/components/SettingsPopover';
 import { StudioDiagram } from '@/app/components/StudioDiagram';
 import { ThemeSelector } from '@/app/components/ThemeSelector';
 import { useDisplayPreferences } from '@/app/displayPreferences';
@@ -13,7 +15,6 @@ import { useSimulationRunner } from '@/app/useSimulationRunner';
 import { useThemePreference } from '@/app/useThemePreference';
 import {
   createFacilityKernel,
-  type ElectricalAlarmRuntime,
   type ElectricalCommand,
   type ElectricalFailureId,
 } from '@/electrical';
@@ -404,15 +405,15 @@ export function App(): React.JSX.Element {
       <header className="hmi-header" aria-label="Facility header">
         <div className="hmi-header__operations" data-testid="header-operations">
           <div className="hmi-header__readouts" aria-label="Training session status">
-            <div>
+            <div className="hmi-header__readout hmi-header__readout--view">
               <span>View</span>
               <strong data-testid="header-studio">{studio.name}</strong>
             </div>
-            <div>
+            <div className="hmi-header__readout hmi-header__readout--mode">
               <span>Mode</span>
               <strong>Training</strong>
             </div>
-            <div className="simulation-state-readout">
+            <div className="hmi-header__readout simulation-state-readout">
               <span>Simulation</span>
               <strong
                 aria-label="Shared facility kernel simulation status"
@@ -427,84 +428,81 @@ export function App(): React.JSX.Element {
                   : `Timers are paused. Run advances time; Step advances exactly ${electricalState.clock.speed}s.`}
               </p>
             </div>
-            <div>
+            <div className="hmi-header__readout hmi-header__readout--time">
               <span>Time</span>
               <strong data-testid="simulation-time">
                 {simulationTime(electricalState.clock.currentTimeMs)}
               </strong>
             </div>
-            <div className="alarm-summary-readout">
+            <div className="hmi-header__readout alarm-summary-readout">
               <span>Alarms</span>
-              <strong data-testid="header-alarm-count">
-                {
-                  (Object.values(electricalState.alarms) as ElectricalAlarmRuntime[]).filter(
-                    (alarm) => alarm.active,
-                  ).length
-                }{' '}
-                Active
-              </strong>
+              <strong data-testid="header-alarm-count">{activeAlarms.length} Active</strong>
             </div>
           </div>
-          <div className="run-controls" aria-label="Simulation run controls">
-            {runControls.map((control) => (
+          <div className="hmi-header__actions">
+            <div className="run-controls" aria-label="Simulation run controls">
+              {runControls.map((control) => (
+                <button
+                  key={control}
+                  className="run-control"
+                  type="button"
+                  data-primary-target
+                  onClick={() => {
+                    if (control === 'Run') submitCommand({ type: 'clock.start' });
+                    if (control === 'Pause') submitCommand({ type: 'clock.pause' });
+                    if (control === 'Step') {
+                      if (electricalState.clock.status === 'running') {
+                        submitCommand({ type: 'clock.pause' });
+                      }
+                      submitCommand({
+                        type: 'clock.step',
+                        durationMs: 1_000 * electricalState.clock.speed,
+                      });
+                    }
+                    if (control === 'Reset') submitCommand({ type: 'simulation.reset' });
+                  }}
+                >
+                  {control}
+                </button>
+              ))}
               <button
-                key={control}
                 className="run-control"
                 type="button"
                 data-primary-target
-                onClick={() => {
-                  if (control === 'Run') submitCommand({ type: 'clock.start' });
-                  if (control === 'Pause') submitCommand({ type: 'clock.pause' });
-                  if (control === 'Step') {
-                    if (electricalState.clock.status === 'running') {
-                      submitCommand({ type: 'clock.pause' });
-                    }
-                    submitCommand({
-                      type: 'clock.step',
-                      durationMs: 1_000 * electricalState.clock.speed,
-                    });
-                  }
-                  if (control === 'Reset') submitCommand({ type: 'simulation.reset' });
-                }}
+                aria-label={`Simulation speed ${electricalState.clock.speed}×`}
+                onClick={() =>
+                  submitCommand({
+                    type: 'clock.set-speed',
+                    speed:
+                      electricalState.clock.speed === 1
+                        ? 2
+                        : electricalState.clock.speed === 2
+                          ? 4
+                          : 1,
+                  })
+                }
               >
-                {control}
+                {electricalState.clock.speed}×
               </button>
-            ))}
-            <button
-              className="run-control"
-              type="button"
-              data-primary-target
-              aria-label={`Simulation speed ${electricalState.clock.speed}×`}
-              onClick={() =>
-                submitCommand({
-                  type: 'clock.set-speed',
-                  speed:
-                    electricalState.clock.speed === 1
-                      ? 2
-                      : electricalState.clock.speed === 2
-                        ? 4
-                        : 1,
-                })
-              }
-            >
-              {electricalState.clock.speed}×
-            </button>
-          </div>
-        </div>
-        <div className="hmi-header__utility" data-testid="display-utility-row">
-          <p className="hmi-header__utility-label technical-label">Display</p>
-          <div className="hmi-header__display-controls">
-            <ThemeSelector colorway={colorway} onColorwayChange={setColorway} />
-            <DisplayPreferences
-              motionPreference={motionPreference}
-              onMotionChange={setMotionPreference}
-              interactionPreference={interactionPreference}
-              interactionMode={interactionMode}
-              onInteractionChange={setInteractionPreference}
-            />
+            </div>
+            <SettingsPopover>
+              <ThemeSelector colorway={colorway} onColorwayChange={setColorway} />
+              <DisplayPreferences
+                motionPreference={motionPreference}
+                onMotionChange={setMotionPreference}
+                interactionPreference={interactionPreference}
+                interactionMode={interactionMode}
+                onInteractionChange={setInteractionPreference}
+              />
+            </SettingsPopover>
           </div>
         </div>
       </header>
+      <PersistentAlarmStrip
+        activeAlarm={activeAlarms[0]}
+        activeAlarmCount={activeAlarms.length}
+        onAcknowledge={(alarmId) => submitCommand({ type: 'alarm.acknowledge', alarmId })}
+      />
 
       <div className="hmi-layout">
         <nav className="studio-navigation" aria-label="Studio navigation">
