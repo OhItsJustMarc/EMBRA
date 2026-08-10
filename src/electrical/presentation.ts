@@ -10,6 +10,7 @@ import type {
   MockStudio,
   MockTimelineEvent,
 } from '@/app/mockStudio';
+import { getFailurePresentationLabel } from '@/app/hmiPresentation';
 
 const electricalPositions: Readonly<Record<string, { readonly x: number; readonly y: number }>> = {
   'UTILITY-A': { x: 52, y: 86 },
@@ -369,7 +370,32 @@ function time(atMs: number): string {
   return `${String(Math.floor(seconds / 3_600)).padStart(2, '0')}:${String(Math.floor((seconds % 3_600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function eventTitle(item: ElectricalEvent): string {
+function eventDataString(item: ElectricalEvent, key: string): string | undefined {
+  const value = item.data[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+function eventTag(item: ElectricalEvent): string | undefined {
+  const breakerId = eventDataString(item, 'breakerId');
+  if (breakerId !== undefined) return breakerId;
+  if (item.type === 'domain.electrical.generator.transitioned') return 'GEN-A';
+  if (item.type === 'domain.electrical.ups.transitioned') return 'UPS-A';
+  if (item.type === 'domain.electrical.transfer.transitioned') return 'TRANSFER';
+  if (item.type.startsWith('domain.mechanical.')) return 'MECH';
+  if (item.type.startsWith('domain.scenario.')) return 'SCENARIO';
+  if (item.type.startsWith('alarm.')) return 'ALARM';
+  if (item.type.startsWith('failure.')) return 'FAILURE';
+  if (item.type.startsWith('stabilization.')) return 'KERNEL';
+  return 'ELEC';
+}
+
+function eventSource(item: ElectricalEvent): string {
+  if (item.type.startsWith('domain.mechanical.')) return 'Mechanical';
+  if (item.type.startsWith('domain.scenario.')) return 'Scenario';
+  return 'Electrical';
+}
+
+function eventTitle(item: ElectricalEvent, state: ElectricalRuntimeState): string {
   if (item.type === 'domain.electrical.breaker.motion.completed')
     return `${String(item.data.breakerId)} motion complete`;
   if (item.type === 'domain.electrical.generator.transitioned')
@@ -377,8 +403,21 @@ function eventTitle(item: ElectricalEvent): string {
   if (item.type === 'domain.electrical.ups.transitioned') return `UPS ${String(item.data.to)}`;
   if (item.type === 'domain.electrical.transfer.transitioned')
     return `Transfer ${String(item.data.to)}`;
-  if (item.type === 'failure.activated') return `Failure activated: ${String(item.data.failureId)}`;
-  if (item.type === 'alarm.activated') return `Alarm activated: ${String(item.data.alarmId)}`;
+  if (item.type === 'failure.activated') {
+    const failureId = eventDataString(item, 'failureId');
+    return `Failure activated: ${
+      failureId === undefined
+        ? 'Unknown failure'
+        : (getFailurePresentationLabel(failureId) ?? failureId)
+    }`;
+  }
+  if (item.type.startsWith('alarm.')) {
+    const alarmId = eventDataString(item, 'alarmId');
+    const alarmTitle = alarmId === undefined ? undefined : state.alarms[alarmId]?.title;
+    return `${titleCase(item.type.replaceAll('.', ' '))}${
+      alarmTitle === undefined ? '' : `: ${alarmTitle}`
+    }`;
+  }
   return titleCase(item.type.replaceAll('.', ' '));
 }
 
@@ -388,14 +427,18 @@ export function presentElectricalTimeline(
   const timeline = state.events.map((item) => ({
     id: String(item.sequence),
     time: time(item.atMs),
-    title: eventTitle(item),
+    tag: eventTag(item),
+    title: eventTitle(item, state),
+    source: eventSource(item),
     detail: `Causation ${item.causationId} · correlation ${item.correlationId}`,
   }));
   return timeline.length === 0
     ? [
         {
           time: '00:00:00',
+          tag: 'Electrical',
           title: 'Electrical simulation initialized',
+          source: 'Electrical',
           detail: 'Live deterministic kernel is paused at simulation time zero.',
         },
       ]

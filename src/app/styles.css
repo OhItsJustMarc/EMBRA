@@ -4111,11 +4111,17 @@ a:focus-visible,
 }
 
 .automation-readouts__active-step dd {
-  overflow-wrap: normal;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
-  text-wrap: nowrap;
-  white-space: nowrap;
+  text-wrap: pretty;
+  white-space: normal;
   word-break: normal;
+}
+
+.automation-readouts__active-step .automation-state-prefix {
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .operations-panel--alarms .alarm-list {
@@ -4140,7 +4146,7 @@ a:focus-visible,
 .timeline-columns,
 .operations-panel--timeline .timeline-list li {
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1.55fr) minmax(11rem, 0.95fr);
+  grid-template-columns: 5.25rem minmax(4.5rem, 0.5fr) minmax(0, 1.7fr) minmax(10rem, 0.9fr);
   gap: 0.85rem;
   min-inline-size: 0;
 }
@@ -4259,11 +4265,19 @@ a:focus-visible,
     grid-template-columns: 5.25rem minmax(0, 1fr);
   }
 
-  .timeline-columns span:last-child {
+  .timeline-columns span:nth-child(2),
+  .timeline-columns span:last-child,
+  .timeline-event__tag {
     display: none;
   }
 
-  .operations-panel--timeline .timeline-list p {
+  .timeline-columns span:nth-child(3) {
+    grid-column: 2;
+  }
+
+  .operations-panel--timeline .timeline-event__title,
+  .operations-panel--timeline .timeline-list p,
+  .timeline-event__context {
     grid-column: 2;
   }
 }
@@ -4280,6 +4294,8 @@ a:focus-visible,
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-block-size: 0;
+  container-name: alarm-console;
+  container-type: inline-size;
 }
 
 .operations-panel--alarms .alarm-list--active {
@@ -4316,6 +4332,7 @@ a:focus-visible,
   grid-template-areas:
     'identity'
     'content'
+    'state'
     'action';
   gap: 0.45rem;
   align-items: start;
@@ -4357,17 +4374,19 @@ a:focus-visible,
   line-height: 1.3;
 }
 
-.alarm-row__action {
-  grid-area: action;
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.4rem !important;
-  align-items: start;
-  justify-items: start;
+.alarm-row__state {
+  grid-area: state;
   min-inline-size: 0;
 }
 
-.alarm-row__action > span {
+.alarm-row__action {
+  grid-area: action;
+  display: grid !important;
+  min-inline-size: 0;
+  justify-items: start;
+}
+
+.alarm-row__state > span {
   display: inline-flex;
   justify-content: start;
   gap: 0.25rem;
@@ -4380,12 +4399,12 @@ a:focus-visible,
   text-transform: uppercase;
 }
 
-.alarm-row__action > span > span + span::before {
+.alarm-row__state > span > span + span::before {
   padding-inline-end: 0.25rem;
   content: '·';
 }
 
-.alarm-row__action > span[data-state='acknowledged'] {
+.alarm-row__state > span[data-state='acknowledged'] {
   color: var(--state-running);
 }
 
@@ -4396,8 +4415,39 @@ a:focus-visible,
   font-size: 0.65rem;
 }
 
+@container alarm-console (min-width: 24rem) {
+  .operations-panel--alarms .alarm-list .alarm-row {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    grid-template-areas:
+      'identity content action'
+      'identity state action';
+    column-gap: 0.6rem;
+    row-gap: 0.3rem;
+    align-items: center;
+  }
+
+  .alarm-row__identity,
+  .alarm-row__state {
+    align-self: start;
+  }
+
+  .alarm-row__action {
+    align-self: center;
+  }
+}
+
 .timeline-event__title {
   align-self: center;
+}
+
+.timeline-event__tag {
+  align-self: center;
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
 }
 
 .timeline-event__context {
@@ -4721,4 +4771,148 @@ a:focus-visible,
     padding-inline: 0.28rem;
     font-size: var(--fs-micro);
   }
+}
+
+/* Phase 6 — Claude Adoption Pass 4: flat SCADA control language. */
+:is(
+  .run-control,
+  .failure-controls button,
+  .diagram-controls button,
+  .faceplate-toggle,
+  .settings-popover__toggle,
+  .scenario-actions button,
+  .equipment-command-controls button,
+  .alarm-row__action button,
+  .persistent-alarm-strip__ack
+) {
+  appearance: none;
+  border: 1px solid var(--border-interactive);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--surface-1) 86%, var(--surface-2));
+  box-shadow: none;
+  color: var(--text-primary);
+  text-shadow: none;
+  transition:
+    background-color 100ms ease,
+    border-color 100ms ease,
+    color 100ms ease;
+}
+
+:is(
+    .run-control,
+    .failure-controls button,
+    .diagram-controls button,
+    .faceplate-toggle,
+    .settings-popover__toggle,
+    .scenario-actions button,
+    .equipment-command-controls button,
+    .alarm-row__action button,
+    .persistent-alarm-strip__ack
+  ):not(:disabled):hover {
+  border-color: var(--accent-hover);
+  background: color-mix(in srgb, var(--surface-1) 72%, var(--surface-2));
+  color: var(--text-primary);
+}
+
+:is(
+    .run-control,
+    .failure-controls button,
+    .diagram-controls button,
+    .faceplate-toggle,
+    .settings-popover__toggle,
+    .scenario-actions button,
+    .equipment-command-controls button,
+    .alarm-row__action button,
+    .persistent-alarm-strip__ack
+  ):not(:disabled):active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--surface-1) 94%, var(--canvas));
+  box-shadow: none;
+}
+
+:is(
+  .run-control,
+  .failure-controls button,
+  .diagram-controls button,
+  .faceplate-toggle,
+  .settings-popover__toggle,
+  .scenario-actions button,
+  .equipment-command-controls button,
+  .alarm-row__action button,
+  .persistent-alarm-strip__ack
+):disabled {
+  cursor: not-allowed;
+  border-color: color-mix(in srgb, var(--border) 55%, var(--surface-1));
+  background: color-mix(in srgb, var(--surface-1) 88%, var(--canvas));
+  box-shadow: none;
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.settings-popover__preferences select,
+.theme-selector select {
+  border-color: var(--border-interactive);
+  background: color-mix(in srgb, var(--surface-1) 86%, var(--surface-2));
+  box-shadow: none;
+  color: var(--text-primary);
+}
+
+.settings-popover__preferences select:hover,
+.theme-selector select:hover {
+  border-color: var(--accent-hover);
+}
+
+.settings-popover__preferences select:disabled,
+.theme-selector select:disabled {
+  cursor: not-allowed;
+  border-color: color-mix(in srgb, var(--border) 55%, var(--surface-1));
+  background: color-mix(in srgb, var(--surface-1) 88%, var(--canvas));
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* Alarm acknowledgement is an enabled, severity-aware operator action. */
+.alarm-row[data-severity='critical'] .alarm-row__action button,
+.persistent-alarm-strip[data-severity='critical'] .persistent-alarm-strip__ack {
+  border-color: var(--state-alarm);
+  color: var(--state-alarm-text);
+}
+
+.alarm-row[data-severity='warning'] .alarm-row__action button,
+.persistent-alarm-strip[data-severity='warning'] .persistent-alarm-strip__ack {
+  border-color: var(--state-warning);
+  color: var(--state-warning-text);
+}
+
+.alarm-row[data-severity='advisory'] .alarm-row__action button,
+.alarm-row[data-severity='info'] .alarm-row__action button,
+.persistent-alarm-strip[data-severity='advisory'] .persistent-alarm-strip__ack,
+.persistent-alarm-strip[data-severity='info'] .persistent-alarm-strip__ack {
+  border-color: var(--state-selected);
+  color: var(--state-selected);
+}
+
+.alarm-row[data-severity='critical'] .alarm-row__action button:not(:disabled):hover,
+.persistent-alarm-strip[data-severity='critical']
+  .persistent-alarm-strip__ack:not(:disabled):hover {
+  border-color: var(--state-alarm-text);
+  background: color-mix(in srgb, var(--surface-1) 84%, var(--state-alarm) 16%);
+}
+
+.alarm-row[data-severity='warning'] .alarm-row__action button:not(:disabled):hover,
+.persistent-alarm-strip[data-severity='warning'] .persistent-alarm-strip__ack:not(:disabled):hover {
+  border-color: var(--state-warning-text);
+  background: color-mix(in srgb, var(--surface-1) 82%, var(--state-warning) 18%);
+}
+
+.scenario-actions__abort:not(:disabled),
+.equipment-command-controls__danger:not(:disabled) {
+  border-color: var(--state-alarm);
+  color: var(--state-alarm-text);
+}
+
+.scenario-actions__abort:not(:disabled):hover,
+.equipment-command-controls__danger:not(:disabled):hover {
+  border-color: var(--state-alarm-text);
+  background: color-mix(in srgb, var(--surface-1) 84%, var(--state-alarm) 16%);
 }

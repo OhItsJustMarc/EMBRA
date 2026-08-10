@@ -69,6 +69,23 @@ function simulationTime(timeMs: number): string {
   ).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/** Preserves controller state text while allowing an underscore to become a line break opportunity. */
+function renderAutomationStateValue(value: string): React.JSX.Element {
+  const firstSeparator = value.indexOf('_');
+  if (firstSeparator === -1) return <>{value}</>;
+
+  const prefix = value.slice(0, firstSeparator + 1);
+  const suffix = value.slice(firstSeparator + 1);
+
+  return (
+    <>
+      <span className="automation-state-prefix">{prefix}</span>
+      <wbr />
+      <span>{suffix}</span>
+    </>
+  );
+}
+
 export function App(): React.JSX.Element {
   const { activeStudio, selectedEquipmentId, selectEquipment, selectStudio } =
     useStudioPreferences();
@@ -220,6 +237,7 @@ export function App(): React.JSX.Element {
             Close
           </button>
           <button
+            className="equipment-command-controls__danger"
             type="button"
             data-primary-target
             onClick={() =>
@@ -297,6 +315,7 @@ export function App(): React.JSX.Element {
             Stop pump
           </button>
           <button
+            className="equipment-command-controls__danger"
             type="button"
             data-primary-target
             onClick={() => submitCommand({ type: 'pump.command', action: 'trip' })}
@@ -347,6 +366,7 @@ export function App(): React.JSX.Element {
             Disable chiller
           </button>
           <button
+            className="equipment-command-controls__danger"
             type="button"
             data-primary-target
             onClick={() => submitCommand({ type: 'chiller.command', action: 'trip' })}
@@ -585,9 +605,11 @@ export function App(): React.JSX.Element {
                 <div className="automation-readouts__active-step">
                   <dt>Active step</dt>
                   <dd>
-                    {isElectrical
-                      ? electricalState.transfer.state
-                      : electricalState.mechanical.controller.state}
+                    {renderAutomationStateValue(
+                      isElectrical
+                        ? electricalState.transfer.state
+                        : electricalState.mechanical.controller.state,
+                    )}
                   </dd>
                 </div>
                 <div>
@@ -623,7 +645,12 @@ export function App(): React.JSX.Element {
                   </li>
                 ) : (
                   activeAlarms.map((alarm) => (
-                    <li className="alarm-row" key={alarm.id} data-testid={`alarm-row-${alarm.id}`}>
+                    <li
+                      className="alarm-row"
+                      key={alarm.id}
+                      data-severity={alarm.severity.toLowerCase()}
+                      data-testid={`alarm-row-${alarm.id}`}
+                    >
                       <div className="alarm-row__identity">
                         <span
                           className={`alarm-severity alarm-severity--${alarm.severity.toLowerCase()}`}
@@ -638,11 +665,13 @@ export function App(): React.JSX.Element {
                         <strong>{alarm.title}</strong>
                         <p>{alarm.detail}</p>
                       </div>
-                      <div className="alarm-row__action">
+                      <div className="alarm-row__state">
                         <span data-state={alarm.acknowledged ? 'acknowledged' : 'unacknowledged'}>
                           <span>Active </span>
                           <span>{alarm.acknowledged ? 'Acknowledged' : 'Unacknowledged'}</span>
                         </span>
+                      </div>
+                      <div className="alarm-row__action">
                         {!alarm.acknowledged && (
                           <button
                             type="button"
@@ -674,8 +703,9 @@ export function App(): React.JSX.Element {
               </div>
               <div className="timeline-columns" aria-hidden="true">
                 <span>Time</span>
+                <span>Tag</span>
                 <span>Event</span>
-                <span>Source / State</span>
+                <span>Source</span>
               </div>
               <ol
                 ref={timelineScrollRef}
@@ -690,9 +720,10 @@ export function App(): React.JSX.Element {
                 {timeline.map((item, index) => (
                   <li key={item.id ?? `${item.time}-${item.title}-${index}`}>
                     <time>{item.time}</time>
+                    <span className="timeline-event__tag">{item.tag ?? '—'}</span>
                     <strong className="timeline-event__title">{item.title}</strong>
                     <div className="timeline-event__context">
-                      <span>{isElectrical ? 'Electrical' : 'Mechanical'}</span>
+                      <span>{item.source ?? (isElectrical ? 'Electrical' : 'Mechanical')}</span>
                       <p>{item.detail}</p>
                     </div>
                   </li>

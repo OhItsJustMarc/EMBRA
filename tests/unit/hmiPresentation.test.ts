@@ -1,4 +1,12 @@
-import { getFaceplateStateDivergences } from '@/app/hmiPresentation';
+import { getFaceplateStateDivergences, getFailurePresentationLabel } from '@/app/hmiPresentation';
+
+describe('getFailurePresentationLabel', () => {
+  it('uses only the existing operator failure-control wording', () => {
+    expect(getFailurePresentationLabel('valve-false-indication')).toBe('Valve false indication');
+    expect(getFailurePresentationLabel('utility-unavailable')).toBe('Utility loss');
+    expect(getFailurePresentationLabel('unmapped-failure')).toBeUndefined();
+  });
+});
 
 describe('getFaceplateStateDivergences', () => {
   it('keeps a healthy UPS state matrix restrained when all sources agree', () => {

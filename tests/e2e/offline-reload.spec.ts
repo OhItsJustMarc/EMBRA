@@ -263,7 +263,7 @@ test('selects every dark colorway, applies root attributes, and keeps operationa
     expect(themeState.navigation).toBe(themeState.surfaceOne);
     expect(themeState.inspector).toBe(themeState.surfaceOne);
     expect(themeState.selector).toBe(themeState.surfaceThree);
-    expect(themeState.controls).toBe(themeState.surfaceThree);
+    expect(themeState.controls).not.toBe(themeState.surfaceThree);
     expect(themeState.viewport).toBe(themeState.diagramBackground);
     expect(themeState.canvasFill).toBe(themeState.diagramBackground);
   }
@@ -1606,7 +1606,7 @@ test('activates electrical and mechanical shared-kernel commands, alarms, and ti
   await expect(
     page
       .getByRole('region', { name: 'Event timeline' })
-      .getByText('Failure activated: utility-unavailable', { exact: true }),
+      .getByText('Failure activated: Utility loss', { exact: true }),
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
@@ -1707,10 +1707,12 @@ test('keeps active alarms and their acknowledgement actions together in the oper
   await expect(utilityAlarm.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0);
   await expect(alarmStrip.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0);
   await expect(page.getByTestId('alarm-row-ups-on-battery')).toContainText('Active Unacknowledged');
-  await expect(timeline.locator('.timeline-event__context').first()).toContainText('Electrical');
-  await expect(timeline.locator('.timeline-event__context').first()).toContainText(
-    /Causation hmi-command/,
-  );
+  const electricalTimelineContext = timeline
+    .locator('.timeline-event__context')
+    .filter({ hasText: 'Electrical' })
+    .first();
+  await expect(electricalTimelineContext).toContainText('Electrical');
+  await expect(electricalTimelineContext).toContainText(/Causation hmi-command/);
 
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
@@ -1769,7 +1771,7 @@ test('keeps active alarms and their acknowledgement actions together in the oper
         const cardBounds = card.getBoundingClientRect();
         const title = card.querySelector<HTMLElement>('.alarm-row__content strong');
         const detail = card.querySelector<HTMLElement>('.alarm-row__content p');
-        const state = card.querySelector<HTMLElement>('.alarm-row__action > span');
+        const state = card.querySelector<HTMLElement>('.alarm-row__state > span');
         const acknowledge = card.querySelector<HTMLButtonElement>('.alarm-row__action button');
         if (!title || !detail || !state || !acknowledge) return false;
 
@@ -1785,11 +1787,22 @@ test('keeps active alarms and their acknowledgement actions together in the oper
             bounds.bottom <= cardBounds.bottom + 1,
         );
 
+        const noOverlap = [titleBounds, detailBounds, stateBounds, acknowledgeBounds].every(
+          (bounds, index, allBounds) =>
+            allBounds.every(
+              (otherBounds, otherIndex) =>
+                index === otherIndex ||
+                bounds.right <= otherBounds.left + 1 ||
+                otherBounds.right <= bounds.left + 1 ||
+                bounds.bottom <= otherBounds.top + 1 ||
+                otherBounds.bottom <= bounds.top + 1,
+            ),
+        );
+
         return (
           staysWithinCard &&
+          noOverlap &&
           titleBounds.bottom <= detailBounds.top + 1 &&
-          detailBounds.bottom <= stateBounds.top + 1 &&
-          stateBounds.bottom <= acknowledgeBounds.top + 1 &&
           title.scrollWidth <= title.clientWidth &&
           detail.scrollWidth <= detail.clientWidth &&
           state.scrollWidth <= state.clientWidth &&
@@ -1817,6 +1830,171 @@ test('keeps active alarms and their acknowledgement actions together in the oper
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: testInfo.outputPath('pass2-mechanical-1920x1080-active.png') });
+});
+
+test('uses flat operator controls without changing active alarm or event behavior', async ({
+  page,
+}, testInfo) => {
+  const alarmConsole = page.getByRole('region', { name: 'Active alarms' });
+  const alarmList = page.getByTestId('active-alarm-list');
+  const timeline = page.getByRole('region', { name: 'Event timeline' });
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  await alarmConsole.scrollIntoViewIfNeeded();
+  await expect(alarmList).toHaveClass(/alarm-list--clear/);
+  await page.screenshot({ path: testInfo.outputPath('pass4-electrical-clear-1920x1080.png') });
+
+  await page.getByRole('button', { name: 'Utility loss' }).click();
+  await expect(alarmList.locator('.alarm-row')).toHaveCount(4);
+  await expect(alarmList.locator('.alarm-severity').allTextContents()).resolves.toEqual(
+    expect.arrayContaining(['CRITICAL', 'WARNING']),
+  );
+  await expect(alarmList.locator('.alarm-row__state').first()).toContainText(
+    'Active Unacknowledged',
+  );
+  await expect(alarmList.getByRole('button', { name: 'Acknowledge' }).first()).toBeVisible();
+  await alarmConsole.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath('pass4-electrical-4-alarms-1920x1080.png'),
+  });
+
+  const acknowledgeVisual = await alarmList
+    .getByRole('button', { name: 'Acknowledge' })
+    .first()
+    .evaluate((button) => {
+      const styles = getComputedStyle(button);
+      return {
+        borderWidth: styles.borderTopWidth,
+        boxShadow: styles.boxShadow,
+        disabled: (button as HTMLButtonElement).disabled,
+        height: button.getBoundingClientRect().height,
+      };
+    });
+  expect(acknowledgeVisual.borderWidth).toBe('1px');
+  expect(acknowledgeVisual.boxShadow).toBe('none');
+  expect(acknowledgeVisual.disabled).toBe(false);
+  expect(acknowledgeVisual.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('button', { name: /ack all/i })).toHaveCount(0);
+
+  await page.locator('.scenario-actions').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('pass4-flat-scenario-actions-1920x1080.png') });
+
+  await page.getByTestId('equipment-symbol-MAIN-A').click();
+  const inspector = page.getByTestId('inspector-panel');
+  await inspector.getByRole('tab', { name: 'Commands' }).click();
+  await expect(inspector.getByRole('button', { name: 'Trip' })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('pass4-flat-faceplate-commands-1920x1080.png'),
+  });
+
+  const wideGeometry = await alarmList
+    .locator('.alarm-row')
+    .first()
+    .evaluate((row) => {
+      const card = row.getBoundingClientRect();
+      const content = row.querySelector<HTMLElement>('.alarm-row__content');
+      const state = row.querySelector<HTMLElement>('.alarm-row__state');
+      const acknowledge = row.querySelector<HTMLButtonElement>('.alarm-row__action button');
+      if (!content || !state || !acknowledge) throw new Error('Alarm row is incomplete.');
+      const bounds = [content, state, acknowledge].map((element) =>
+        element.getBoundingClientRect(),
+      );
+      return {
+        columns: getComputedStyle(row).gridTemplateColumns.split(' ').length,
+        withinCard: bounds.every(
+          (item) =>
+            item.left >= card.left - 1 &&
+            item.right <= card.right + 1 &&
+            item.top >= card.top - 1 &&
+            item.bottom <= card.bottom + 1,
+        ),
+        noOverlap: bounds.every((item, index, allBounds) =>
+          allBounds.every(
+            (other, otherIndex) =>
+              index === otherIndex ||
+              item.right <= other.left + 1 ||
+              other.right <= item.left + 1 ||
+              item.bottom <= other.top + 1 ||
+              other.bottom <= item.top + 1,
+          ),
+        ),
+        titleFits: content.scrollWidth <= content.clientWidth,
+        acknowledgeHeight: acknowledge.getBoundingClientRect().height,
+      };
+    });
+  expect(wideGeometry.columns).toBe(3);
+  expect(wideGeometry.withinCard).toBe(true);
+  expect(wideGeometry.noOverlap).toBe(true);
+  expect(wideGeometry.titleFits).toBe(true);
+  expect(wideGeometry.acknowledgeHeight).toBeGreaterThanOrEqual(44);
+
+  await timeline.scrollIntoViewIfNeeded();
+  await expect(timeline.locator('.timeline-columns')).toHaveText(
+    /Time[\s\S]*Tag[\s\S]*Event[\s\S]*Source/,
+  );
+  await expect(timeline).toContainText('Failure activated: Utility loss');
+  await expect(timeline).toContainText('Alarm Activated: Utility source unavailable');
+  await expect(timeline.locator('.timeline-event__context').first()).toContainText(
+    /Causation hmi-command/,
+  );
+  await page.screenshot({ path: testInfo.outputPath('pass4-timeline-events-1920x1080.png') });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await alarmConsole.scrollIntoViewIfNeeded();
+  const narrowGeometry = await alarmList
+    .locator('.alarm-row')
+    .first()
+    .evaluate((row) => {
+      const content = row.querySelector<HTMLElement>('.alarm-row__content');
+      const state = row.querySelector<HTMLElement>('.alarm-row__state');
+      const acknowledge = row.querySelector<HTMLButtonElement>('.alarm-row__action button');
+      if (!content || !state || !acknowledge) throw new Error('Alarm row is incomplete.');
+      const contentBounds = content.getBoundingClientRect();
+      const stateBounds = state.getBoundingClientRect();
+      const acknowledgeBounds = acknowledge.getBoundingClientRect();
+      return {
+        columns: getComputedStyle(row).gridTemplateColumns.split(' ').length,
+        stacked:
+          contentBounds.bottom <= stateBounds.top + 1 &&
+          stateBounds.bottom <= acknowledgeBounds.top + 1,
+        pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+        listScrolls: row.parentElement!.scrollHeight > row.parentElement!.clientHeight,
+      };
+    });
+  expect(narrowGeometry.columns).toBe(1);
+  expect(narrowGeometry.stacked).toBe(true);
+  expect(narrowGeometry.pageFits).toBe(true);
+  expect(narrowGeometry.listScrolls).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath('pass4-electrical-4-alarms-1280x800.png'),
+  });
+
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByTestId('interaction-selector').selectOption('touch');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).toHaveAttribute('data-interaction-mode', 'touch');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath('pass4-flat-touch-header-1920x1200.png') });
+  await alarmConsole.scrollIntoViewIfNeeded();
+  const touchAcknowledge = alarmList.getByRole('button', { name: 'Acknowledge' }).first();
+  await expect(touchAcknowledge).toBeVisible();
+  await expect(touchAcknowledge).toHaveJSProperty('disabled', false);
+  expect(
+    await touchAcknowledge.evaluate((button) => button.getBoundingClientRect().height),
+  ).toBeGreaterThanOrEqual(44);
+  await page.screenshot({
+    path: testInfo.outputPath('pass4-electrical-4-alarms-1920x1200-touch.png'),
+  });
+
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  await page.getByRole('button', { name: 'Valve false indication' }).click();
+  await expect(alarmList).toContainText('Valve position disagreement');
+  await alarmConsole.scrollIntoViewIfNeeded();
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.screenshot({ path: testInfo.outputPath('pass4-mechanical-warning-1920x1080.png') });
 });
 
 test('activates, clears, and resets valve false indication through the Mechanical Studio HMI', async ({
@@ -1849,7 +2027,7 @@ test('activates, clears, and resets valve false indication through the Mechanica
     'Physical differs from Indicated',
   );
   await expect(alarms).toContainText('Valve position disagreement');
-  await expect(timeline).toContainText('Failure activated: valve-false-indication');
+  await expect(timeline).toContainText('Failure activated: Valve false indication');
   await expect(timeline).toContainText('Alarm Activated');
   await expect(timeline).toContainText('Domain Mechanical State');
 
@@ -2787,7 +2965,7 @@ test('shows scenario failure, reset, keyboard focus, and compact layout without 
 
 test('presents Integrated Scenario as a responsive command center without changing its controls', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
 
@@ -2801,7 +2979,7 @@ test('presents Integrated Scenario as a responsive command center without changi
   await expect(automation).toContainText('State');
   await expect(alarms).toContainText('No active electrical alarms');
   await expect(timeline.locator('.timeline-columns')).toHaveText(
-    /Time[\s\S]*Event[\s\S]*Source \/ State/,
+    /Time[\s\S]*Tag[\s\S]*Event[\s\S]*Source/,
   );
   await expect(scenario.locator('.scenario-milestones li')).toHaveCount(9);
 
@@ -2847,6 +3025,15 @@ test('presents Integrated Scenario as a responsive command center without changi
       Math.min(...layout.actionBounds.map((button) => button.y)),
   ).toBeLessThanOrEqual(1);
 
+  const activeStep = automation.locator('.automation-readouts__active-step dd');
+  await page.getByRole('button', { name: 'Utility loss' }).click();
+  await expect(activeStep).toHaveText('VALIDATING_UTILITY_LOSS');
+  await expect(activeStep.locator('wbr')).toHaveCount(1);
+  await automation.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath('pass4-automation-electrical-1280x800.png'),
+  });
+
   await page.getByRole('button', { name: 'Mechanical Studio' }).click();
   await page.getByTestId('equipment-symbol-CHW-SUPPLY').click();
   await expect(automation.locator('.automation-readouts__controller dd')).toHaveText(
@@ -2855,6 +3042,7 @@ test('presents Integrated Scenario as a responsive command center without changi
   await expect(automation.locator('.automation-readouts__active-step dd')).toHaveText(
     'WAITING_FOR_POWER',
   );
+  await expect(automation.locator('.automation-readouts__active-step dd wbr')).toHaveCount(1);
 
   const verifyAutomationReadouts = async () => {
     const readoutGeometry = await automation
@@ -2870,22 +3058,40 @@ test('presents Integrated Scenario as a responsive command center without changi
             scrollWidth: element.scrollWidth,
             height: rect.height,
             lineHeight: Number.parseFloat(style.lineHeight),
+            whiteSpace: style.whiteSpace,
+            overflowWrap: style.overflowWrap,
+            left: rect.left,
+            right: rect.right,
           };
         };
+        const panel = readouts.closest<HTMLElement>('.operations-panel');
+        if (!panel) throw new Error('Missing Automation panel.');
+        const panelBounds = panel.getBoundingClientRect();
         return {
           controller: metrics('.automation-readouts__controller dd'),
           activeStep: metrics('.automation-readouts__active-step dd'),
+          activeStepWithinPanel: (() => {
+            const activeStep = readouts.querySelector<HTMLElement>(
+              '.automation-readouts__active-step dd',
+            );
+            if (!activeStep) throw new Error('Missing active Automation step.');
+            const bounds = activeStep.getBoundingClientRect();
+            return bounds.left >= panelBounds.left - 1 && bounds.right <= panelBounds.right + 1;
+          })(),
           noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth,
         };
       });
 
     expect(readoutGeometry.noHorizontalOverflow).toBe(true);
+    expect(readoutGeometry.activeStepWithinPanel).toBe(true);
     expect(readoutGeometry.activeStep.scrollWidth).toBeLessThanOrEqual(
       readoutGeometry.activeStep.clientWidth,
     );
-    expect(readoutGeometry.activeStep.height).toBeLessThanOrEqual(
-      readoutGeometry.activeStep.lineHeight + 1,
+    expect(readoutGeometry.activeStep.height).toBeGreaterThanOrEqual(
+      readoutGeometry.activeStep.lineHeight,
     );
+    expect(readoutGeometry.activeStep.whiteSpace).toBe('normal');
+    expect(readoutGeometry.activeStep.overflowWrap).toBe('anywhere');
     expect(readoutGeometry.controller.scrollWidth).toBeLessThanOrEqual(
       readoutGeometry.controller.clientWidth,
     );
@@ -2895,10 +3101,15 @@ test('presents Integrated Scenario as a responsive command center without changi
   };
 
   await verifyAutomationReadouts();
+  await automation.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath('pass4-automation-mechanical-1280x800.png'),
+  });
 
   for (const viewport of [
     { width: 1536, height: 864 },
     { width: 1920, height: 1080 },
+    { width: 1920, height: 1200 },
     { width: 2560, height: 1440 },
     { width: 3440, height: 1440 },
     { width: 3840, height: 2160 },
@@ -2911,4 +3122,11 @@ test('presents Integrated Scenario as a responsive command center without changi
     ).resolves.toBe(true);
     await verifyAutomationReadouts();
   }
+
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByTestId('interaction-selector').selectOption('touch');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).toHaveAttribute('data-interaction-mode', 'touch');
+  await verifyAutomationReadouts();
 });

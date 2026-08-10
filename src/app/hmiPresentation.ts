@@ -128,6 +128,31 @@ const nameLines: Readonly<Record<string, readonly [string, string?]>> = {
   'UTILITY-A': ['Utility A'],
 };
 
+/**
+ * Human-readable wording already used by the operator failure controls.
+ * Event payloads, exports, and correlations retain the original typed IDs.
+ */
+const failurePresentationLabels: Readonly<Record<string, string>> = {
+  'breaker-control-power-loss': 'Control power loss',
+  'chiller-capacity-limited': 'Cooling capacity limit',
+  'chiller-failed-to-enable': 'Chiller enable fail',
+  'crah-fan-failed': 'CRAH fan fail',
+  'flow-switch-failed': 'Flow switch fail',
+  'generator-breaker-failed-to-close': 'Generator breaker fail close',
+  'generator-failed-to-start': 'Generator start fail',
+  'main-breaker-failed-to-open': 'Main breaker fail open',
+  'pump-failed-to-start': 'Pump start fail',
+  'pump-false-running-indication': 'Pump false running',
+  'ups-overload': 'UPS overload',
+  'utility-unavailable': 'Utility loss',
+  'valve-false-indication': 'Valve false indication',
+  'valve-stuck': 'Valve stuck',
+};
+
+export function getFailurePresentationLabel(failureId: string): string | undefined {
+  return failurePresentationLabels[failureId];
+}
+
 export function getEquipmentTag(equipment: MockEquipment): string {
   return equipmentTags[equipment.id] ?? equipment.id;
 }

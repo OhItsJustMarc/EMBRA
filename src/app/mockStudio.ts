@@ -65,7 +65,12 @@ export interface MockAlarm {
 export interface MockTimelineEvent {
   readonly id?: string;
   readonly time: string;
+  /** Existing equipment or domain tag supplied by a live presentation adapter when available. */
+  readonly tag?: string;
   readonly title: string;
+  /** Existing domain/source context supplied by a live presentation adapter when available. */
+  readonly source?: string;
+  /** Secondary technical context; immutable causation and correlation values remain intact here. */
   readonly detail: string;
 }
 

@@ -5,6 +5,7 @@ import type {
   MockStudio,
   MockTimelineEvent,
 } from '@/app/mockStudio';
+import { getFailurePresentationLabel } from '@/app/hmiPresentation';
 import { mechanicalAlarmDefinitions } from '@/mechanical/definitions';
 import type { MechanicalEvent } from '@/mechanical/types';
 import type { ElectricalRuntimeState } from '@/electrical/types';
@@ -322,7 +323,27 @@ function time(atMs: number): string {
   return `${String(Math.floor(seconds / 3_600)).padStart(2, '0')}:${String(Math.floor((seconds % 3_600) / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function eventTitle(event: MechanicalEvent): string {
+function eventDataString(event: MechanicalEvent, key: string): string | undefined {
+  const value = event.data[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+function eventTag(event: MechanicalEvent): string | undefined {
+  if (event.type === 'domain.mechanical.pump.transitioned') return 'CHWP-1';
+  if (event.type === 'domain.mechanical.chiller.transitioned') return 'CH-1';
+  if (event.type === 'domain.mechanical.crah.transitioned') return 'CRAH-1';
+  if (event.type === 'domain.mechanical.controller.transitioned') return 'MECH';
+  if (event.type.startsWith('domain.scenario.')) return 'SCENARIO';
+  if (event.type.startsWith('alarm.')) return 'ALARM';
+  if (event.type.startsWith('failure.')) return 'FAILURE';
+  return 'MECH';
+}
+
+function eventSource(event: MechanicalEvent): string {
+  return event.type.startsWith('domain.scenario.') ? 'Scenario' : 'Mechanical';
+}
+
+function eventTitle(event: MechanicalEvent, state: ElectricalRuntimeState): string {
   if (event.type === 'domain.mechanical.controller.transitioned')
     return `Mechanical restart: ${String(event.data.to)}`;
   if (event.type === 'domain.mechanical.pump.transitioned') return `Pump: ${String(event.data.to)}`;
@@ -333,8 +354,21 @@ function eventTitle(event: MechanicalEvent): string {
   if (event.type === 'domain.scenario.timed-out') return 'Integrated scenario timed out';
   if (event.type === 'domain.scenario.milestone.completed')
     return `Scenario milestone: ${String(event.data.milestone)}`;
-  if (event.type === 'failure.activated')
-    return `Failure activated: ${String(event.data.failureId)}`;
+  if (event.type === 'failure.activated') {
+    const failureId = eventDataString(event, 'failureId');
+    return `Failure activated: ${
+      failureId === undefined
+        ? 'Unknown failure'
+        : (getFailurePresentationLabel(failureId) ?? failureId)
+    }`;
+  }
+  if (event.type.startsWith('alarm.')) {
+    const alarmId = eventDataString(event, 'alarmId');
+    const alarmTitle = alarmId === undefined ? undefined : state.alarms[alarmId]?.title;
+    return `${event.type.replaceAll('.', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}${
+      alarmTitle === undefined ? '' : `: ${alarmTitle}`
+    }`;
+  }
   return event.type.replaceAll('.', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
@@ -352,14 +386,18 @@ export function presentMechanicalTimeline(
     ? [
         {
           time: '00:00:00',
+          tag: 'MECH',
           title: 'Mechanical simulation initialized',
+          source: 'Mechanical',
           detail: 'Live shared-kernel mechanical state is paused at simulation time zero.',
         },
       ]
     : events.map((event) => ({
         id: String(event.sequence),
         time: time(event.atMs),
-        title: eventTitle(event),
+        tag: eventTag(event),
+        title: eventTitle(event, state),
+        source: eventSource(event),
         detail: `Causation ${event.causationId} · correlation ${event.correlationId}`,
       }));
 }
