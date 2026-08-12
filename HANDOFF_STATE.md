@@ -1,5 +1,58 @@
 # Handoff State
 
+## Phase 6 — Accepted and closed (MVP 0.1 release)
+
+### Release deliverables
+
+- Completed the MVP 0.1 hardening/release gate without changing the accepted Phase 2 shared
+  runtime or Phase 3–5 electrical, mechanical, and integrated-scenario behavior.
+- The browser-only production application, service worker, and phase-neutral portable package use
+  the same authoritative `src/` build output. The portable archive contains no source, tests,
+  Node runtime, or backend dependency.
+- Release guidance covers clean extraction, local launch/shutdown, offline recovery, checksum
+  verification, loopback-only serving, occupied-port recovery, known limitations, and the
+  training-only disclaimer.
+- The final archive is `release/critical-facilities-lab-mvp-0.1.zip`; its SHA-256 is
+  `c126d3b9efcd2a3503b998d4c5394e476893fe9c72ba39fb433d521f42b30ce9`.
+
+### Final verification actually run
+
+- `npm.cmd ci` — PASS; clean installation completed with only non-blocking transitive `glob`
+  deprecation notices.
+- `npm.cmd audit` — PASS; 0 vulnerabilities.
+- `npm.cmd ls` — PASS.
+- `npm.cmd run typecheck` — PASS.
+- `npm.cmd run lint` — PASS.
+- `npm.cmd run format:check` — PASS.
+- `npm.cmd run test` — PASS: 84 Vitest tests, 2 asset tests, and 6 packaged-server tests.
+- `npm.cmd run build` — PASS: 70 modules transformed and a PWA precache with 18 entries.
+- `npm.cmd run test:e2e` — PASS: 56 Playwright tests, including offline reload, no required
+  external runtime requests, responsive/touch accessibility, and the integrated scenario.
+- `npm.cmd run package` — PASS; regenerated the portable ZIP and checksum.
+- `npm.cmd run verify:release` — PASS; archive contents and checksum verified.
+- `npm.cmd run verify:portable` — PASS; staged portable offline reload verified at
+  `http://127.0.0.1:8000/`.
+- `python -m unittest discover -s tests/server -v` — PASS: 6 tests, including foreground
+  launcher startup, Ctrl+Break shutdown, process-tree cleanup, port release, and shortcut
+  creation. (The same suite must run with normal Windows process permissions; a sandboxed run
+  cannot terminate its own child-process tree.)
+
+### Manual acceptance and known limitations
+
+- The user confirmed the clean-machine portable package, offline reload, physical tablet workflow,
+  performance/accessibility review, electrical and mechanical review, and pilot golden-scenario
+  validation as accepted with no unresolved critical defect.
+- MVP 0.1 remains a deterministic fixed-topology training platform. It intentionally excludes
+  thermal/rack/Data Hall modelling, hydraulic or refrigerant physics, engineering design or
+  commissioning calculations, procedures, assessment, instructor tooling, topology editing,
+  cloud/backend services, and multiplayer. It must not be used to operate equipment or make
+  engineering decisions.
+
+### Next task
+
+MVP 0.1 is released. No post-MVP implementation phase is approved; future work requires a new
+scoped task and authority update.
+
 ## Phase 5 — Accepted and closed
 
 ### Completed deliverables

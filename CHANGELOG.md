@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## Unreleased — MVP 0.1 release-candidate hardening
+## 0.1.0 — 2026-08-11
 
 ### Added
 
@@ -25,6 +25,18 @@ All notable changes to this project are documented in this file.
   shutdown attached to the server, and disabled production source maps in the portable build.
 - Updated portable-package documentation to describe the current Phase 5 integrated HMI, stale
   service-worker recovery, checksum verification, and no-Node distribution boundary.
+
+### Verified
+
+- Phase 6 release gate passed: clean install, audit (0 vulnerabilities), dependency listing,
+  typecheck, lint, formatting, 84 Vitest tests, 2 asset tests, 6 packaged-server tests,
+  production build, 56 Playwright tests, portable packaging, archive/checksum verification,
+  portable offline reload, and 6 direct Python static-server tests.
+- User-confirmed release acceptance covered a fresh portable extraction, offline reload, supported
+  desktop and tablet workflow, accessibility/performance review, electrical and mechanical review,
+  and a pilot golden-scenario run with no unresolved critical defect.
+- The release archive is `release/critical-facilities-lab-mvp-0.1.zip` with SHA-256
+  `c126d3b9efcd2a3503b998d4c5394e476893fe9c72ba39fb433d521f42b30ce9`.
 
 ## 0.1.0-phase5 — 2026-08-09
 

@@ -1,4 +1,4 @@
-# EMMA MVP 0.1 Portable Distribution
+# EMBRA MVP 0.1 Portable Distribution
 
 The approved portable artifact name is `critical-facilities-lab-mvp-0.1.zip`. It is phase-neutral:
 the same versioned name is used for the complete MVP 0.1 release, rather than retaining a stale
@@ -36,7 +36,7 @@ required files, checksum, single portable root, and absence of development tooli
 1. Extract the ZIP outside the source repository. A path with spaces is supported.
 2. Double-click `launch.bat` from the extracted `critical-facilities-lab` folder.
 3. Open `http://127.0.0.1:8000/` if a browser window is not already open.
-4. Keep the command window open while using EMMA.
+4. Keep the command window open while using EMBRA.
 5. Press `Ctrl+C` or close that command window to stop the attached Python server. It releases
    port 8000 with the launcher process tree.
 
@@ -66,7 +66,7 @@ On a first launch, allow the local page to finish loading so its service worker 
 production shell. Electrical Studio, Mechanical Studio, the integrated scenario, themes,
 preferences, alarms/events, reset, and replay then work without external requests.
 
-If a new extraction appears to show an older UI, close all EMMA tabs, clear site data (including
+If a new extraction appears to show an older UI, close all EMBRA tabs, clear site data (including
 service workers and caches) for `127.0.0.1`, reopen the current package, and reload once while the
 launcher is running. The current worker claims clients and cleans old caches automatically.
 

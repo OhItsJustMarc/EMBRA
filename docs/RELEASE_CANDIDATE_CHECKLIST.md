@@ -1,8 +1,7 @@
-# EMMA MVP 0.1 Release-Candidate Checklist
+# EMBRA MVP 0.1 Release-Candidate Checklist
 
-EMMA is the **Electrical & Mechanical Mastery Application**. MVP 0.1 is an offline training
-simulator with a fixed topology; it is not an operating procedure, facility controller, or
-engineering-design calculation.
+EMBRA is an offline training platform for critical facilities. MVP 0.1 uses a fixed topology; it
+is not an operating procedure, facility controller, or engineering-design calculation.
 
 ## Release architecture and dependency posture
 
@@ -63,6 +62,15 @@ Mark each entry only after performing it on the indicated environment.
 | No external runtime request appears in network tools                                     | ☐           | ☐                  | ☐                         |                      |
 | Reset removes active scenario/failure/alarm state but preserves UI preferences           | ☐           | ☐                  | ☐                         |                      |
 | Launcher exits cleanly and releases the port                                             | —           | —                  | ☐                         |                      |
+
+### Phase 6 acceptance record — 2026-08-11
+
+The final manual matrix was accepted by the release owner. The accepted evidence covers a fresh
+portable extraction, supported-desktop launch/shutdown, offline reload, the golden integrated
+scenario, failure/alarm/reset workflow, preference retention, a physical tablet workflow,
+accessibility/performance review, electrical and mechanical review, and a pilot-user scenario run.
+No unresolved critical defect was reported. Detailed device and pilot-session notes were not
+recorded in this repository.
 
 ## Device, accessibility, and usability checks
 
