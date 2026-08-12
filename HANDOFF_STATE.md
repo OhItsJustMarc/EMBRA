@@ -50,8 +50,10 @@
 
 ### Next task
 
-MVP 0.1 is released. No post-MVP implementation phase is approved; future work requires a new
-scoped task and authority update.
+MVP 0.1 is released. The approved planning successor is MVP 0.2 — Reference Facility Expansion.
+Its frozen specification is under `project-input/mvp-0.2/`; no MVP 0.2 runtime behavior is part
+of this release record. After the specification-freeze commit and task transition, the next
+approved implementation gate is MVP 0.2A — Electrical Architecture Expansion only.
 
 ## Phase 5 — Accepted and closed
 

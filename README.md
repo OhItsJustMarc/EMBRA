@@ -7,7 +7,16 @@ automation, and investigate alarms and causal events without touching a live pla
 EMBRA is training software. It is not an operating procedure, facility controller, facility-design
 tool, or substitute for qualified engineering judgment.
 
-## EMBRA 1.0 capabilities
+## Planned reference-facility expansion
+
+MVP 0.1 is the released baseline. MVP 0.2 — Reference Facility Expansion is planned work, not a
+current product capability. It will expand the built-in fixed reference facility into independent
+A/B electrical and mechanical trains while preserving EMBRA's offline, deterministic, shared-kernel
+architecture. It does not introduce topology editing or custom facility authoring; those remain
+deferred to EMBRA 2.0 or later. See the [MVP 0.2 specification freeze](docs/MVP_0_2_SPEC_FREEZE_AUDIT.md)
+and the [frozen reference-facility specification](project-input/mvp-0.2/00-scope-and-design-rules.md).
+
+## MVP 0.1 capabilities
 
 - Electrical and Mechanical Studios backed by one shared, headless simulation kernel.
 - Fixed engineering diagrams, selectable equipment, operator faceplates, keyboard navigation, and
@@ -172,6 +181,8 @@ engineering decisions.
 - [Electrical Studio Logic](docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md)
 - [Mechanical Studio Logic](docs/PHASE_4_MECHANICAL_STUDIO_LOGIC.md)
 - [Integrated Scenario](docs/PHASE_5_INTEGRATED_SCENARIO.md)
+- [MVP 0.2 specification freeze](docs/MVP_0_2_SPEC_FREEZE_AUDIT.md)
+- [MVP 0.2 reference-facility specification](project-input/mvp-0.2/00-scope-and-design-rules.md)
 - [MVP scope](docs/MVP_0_1_SCOPE.md)
 - [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
 - [Architecture decisions](docs/adr)

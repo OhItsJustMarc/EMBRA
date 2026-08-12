@@ -68,18 +68,21 @@ transfer on a live plant. The substitute — a binder, a classroom, and a first 
 
 **Positioning ladder:**
 
-| Version | Verb                        | Theme                             |
-| ------- | --------------------------- | --------------------------------- |
-| MVP 0.1 | Learn the system            | Deterministic shared kernel       |
-| 0.2     | Define the system           | Facility Definition Foundation    |
-| 0.3     | Build the electrical system | Electrical Topology Builder       |
-| 0.4     | Build the cooling plant     | Mechanical Topology Builder       |
-| 0.5     | Design the whole facility   | Unified Facility Builder          |
-| 0.6     | Configure the system        | Equipment Library & Configuration |
-| 0.7     | Break and recover it        | Scenario & Automation Expansion   |
-| 0.8     | Understand the data hall    | Data Hall & Thermal Operations    |
-| 0.9     | Train and assess            | Procedures & Assessment           |
-| 1.0     | Master it                   | Configurable training platform    |
+| Release | Scope                                      |
+| ------- | ------------------------------------------ |
+| 0.1     | Core Simulator Foundation — **COMPLETE**   |
+| 0.2     | Reference Facility Expansion — **CURRENT** |
+| 0.3     | Scenario Library                           |
+| 0.4     | Procedures & Guided Operations             |
+| 0.5     | Assessment & Learner Performance           |
+| 0.6     | Data Hall & Thermal Operations             |
+| 0.7     | Advanced Failures & Automation             |
+| 0.8     | Training Content & Instructor Tools        |
+| 0.9     | 1.0 Release Candidate                      |
+| 1.0     | Public EMBRA 1.0                           |
+
+MVP 0.2 expands one built-in reference facility. It does not authorize topology builders,
+custom-facility authoring, or custom-definition import/export; those are deferred to EMBRA 2.0+.
 
 **Target users:** aspiring critical-facilities professionals, data center technicians,
 critical-facilities engineers, operations teams, trainers and instructors, and organisations
@@ -121,7 +124,8 @@ because the primary's 3.5-unit gaps fall under a pixel at favicon size and the a
 **Stack.** React 19 + Vite + TypeScript. Plain CSS, single stylesheet. Offline PWA with `idb` for
 persistence. Vitest, Playwright, and Python test suites. Portable Windows distribution.
 
-**Repository:** `critical-facilities-lab`, branch `phase6-uiux-claude-adoption`.
+**Repository release baseline:** `critical-facilities-lab`, tag `v0.1.0` at commit `dde7dfa`.
+MVP 0.2 planning is prepared on `mvp-0.2-reference-facility`; no 0.2 runtime behavior exists yet.
 
 **Source layout:** `src/app` (shell, components, theme), `src/electrical`, `src/mechanical`,
 `src/simulation` (kernel), `src/scenario`, `src/platform/persistence`.
@@ -153,7 +157,29 @@ mechanical recovery inside one deterministic environment.
 
 ---
 
-## 5. Engineering findings — open and actionable
+## 5. MVP 0.2 freeze findings — open and actionable
+
+The frozen planned authority is `project-input/mvp-0.2/`; MVP 0.2 remains planned until its own
+release gate. The source classification is recorded in `docs/MVP_0_2_SPEC_FREEZE_AUDIT.md`.
+
+1. **UPS authority blocker.** `content/facilities/mvp01-facility.json` retains
+   `UPS-A.ratingKw: 1000`, while `src/electrical/definitions.ts` and released electrical tests
+   use 750 kW. The frozen 0.2 value is 750 kW per UPS. 0.2A must designate one definition
+   authority and reconcile the stale JSON before executable expanded definitions are accepted.
+2. **Duplicated-value blocker.** JSON, TypeScript definitions, tests, presentation adapters, and
+   historical documents duplicate engineering values. 0.2A must derive projections from one fixed
+   definition authority rather than replicate values.
+3. **Historical single-train scope.** MVP 0.1's one-train, 45 L/s, 900 kW chiller / 800 kW CRAH,
+   and 300 kW mechanical references remain historical. The planned A/B common-loop facility
+   supersedes them only for new 0.2 work.
+4. **UPS mode mapping.** MVP 0.1 UPS state names are historical behavior, not aliases for the
+   planned double-conversion, requested/forced bypass, and output-unavailable modes. Mapping is
+   0.2B work.
+
+### Historical UI review notes
+
+The following retained notes predate accepted UI remediation. They are historical review evidence,
+not a current release blocker or a 0.2 architecture requirement.
 
 Found by reading `src/app/styles.css` and measuring colour distances in CIELAB. These are
 **not** style opinions; each is a measured defect in a safety-relevant display. All four are token
@@ -207,7 +233,18 @@ returns 40° and opens a clean 210–340° band.
 
 ---
 
-## 6. Open decisions — Marc only
+## 6. Open decisions — product/engineering owner
+
+### Current freeze decisions
+
+1. **0.2A definition authority:** select the one source that owns frozen 0.2 equipment, ratings,
+   connectivity, and baseline state before implementation begins.
+2. **Legacy asset compatibility:** retained lowercase `emma-*.png` files, their generator, and
+   the branding source input exist only because package and asset regression tests assert them.
+   They are not current-facing product branding and require a separately scoped compatibility
+   decision.
+
+### Historical product questions
 
 1. **Thermal fidelity (0.8).** Bounded deterministic approximation, or closer to real physics?
    The former fits the architecture; the latter probably does not.
@@ -226,13 +263,20 @@ returns 40° and opens a clean 210–340° band.
 
 **Repository edits go through Codex.** Claude and ChatGPT read, reference and plan; Codex writes.
 
-**Known repository state at handoff:** an EMMA→EMBRA rename was applied to docs prose — 9
+**Current post-release state:** `v0.1.0` at `dde7dfa` is the released baseline. MVP 0.2 is
+planned. EMBRA is a product name, not an acronym; current-facing prose must not expand it.
+`project-input/mvp-0.2/` is the frozen planning authority. The next approved implementation gate
+after its task-file transition is 0.2A — Electrical Architecture Expansion only.
+
+### Historical rename notes
+
+**Historical repository state at handoff (superseded):** an EMMA→EMBRA rename was applied to docs prose — 9
 occurrences across `docs/BRANDING.md`, `docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md`,
 `docs/PORTABLE_DISTRIBUTION.md` and `docs/RELEASE_CANDIDATE_CHECKLIST.md`. Those changes are
 **unstaged**, mixed with other uncommitted work on `phase6-uiux-claude-adoption`. Asset filenames
 and the `EmmaBrand` component were deliberately left alone.
 
-**Still to do:** `docs/RELEASE_CANDIDATE_CHECKLIST.md` line 3 still reads "EMBRA is the
+**Historical corrective item (resolved in the release baseline):** `docs/RELEASE_CANDIDATE_CHECKLIST.md` line 3 still reads "EMBRA is the
 **Electrical & Mechanical Mastery Application**". The expansion has been dropped as a decision —
 that sentence needs replacing with "EMBRA is a training platform for critical facilities."
 
