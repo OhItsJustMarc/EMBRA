@@ -5,7 +5,7 @@ APP_DIRECTORY=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 APP_PORT=${APP_PORT:-8000}
 
 if ! command -v python3 >/dev/null 2>&1; then
-  printf '%s\n' 'Python 3 is required to launch Critical Facilities Lab.' >&2
+  printf '%s\n' 'Python 3 is required to launch EMBRA.' >&2
   exit 1
 fi
 

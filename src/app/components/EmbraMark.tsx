@@ -17,12 +17,7 @@
 export type EmbraMarkCut = 'auto' | 'primary' | 'small';
 
 export type EmbraMarkState =
-  | 'brand'
-  | 'energized'
-  | 'de-energized'
-  | 'warning'
-  | 'alarm'
-  | 'lockout';
+  'brand' | 'energized' | 'de-energized' | 'warning' | 'alarm' | 'lockout';
 
 interface EmbraMarkProps {
   /** Rendered size in px. Drives the automatic cut switch. Default 32. */
@@ -59,8 +54,7 @@ export function EmbraMark({
   className,
   title = 'EMBRA',
 }: EmbraMarkProps): React.JSX.Element {
-  const useSmallCut =
-    cut === 'small' || (cut === 'auto' && size < SMALL_CUT_BELOW_PX);
+  const useSmallCut = cut === 'small' || (cut === 'auto' && size < SMALL_CUT_BELOW_PX);
   const [structure, live] = STATE_COLORS[state];
 
   return (

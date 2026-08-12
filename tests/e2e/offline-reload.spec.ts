@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 
 const colorways = [
@@ -24,8 +25,187 @@ const operationalTokenNames = [
   '--state-energized',
   '--state-running',
   '--state-de-energized',
-  '--state-selected',
+  '--selection',
 ] as const;
+
+const canvasTokenNames = [
+  '--diagram-background',
+  '--diagram-line',
+  '--diagram-line-muted',
+  '--diagram-bus',
+  '--grid-line',
+  '--diagram-node-surface',
+  '--diagram-symbol-surface',
+  '--diagram-text-primary',
+  '--diagram-text-secondary',
+  '--diagram-text-muted',
+] as const;
+
+interface DecodedPng {
+  readonly width: number;
+  readonly height: number;
+  readonly bytesPerPixel: number;
+  readonly pixels: Buffer;
+}
+
+function decodeChromiumPng(png: Buffer): DecodedPng {
+  const signature = '89504e470d0a1a0a';
+
+  if (png.subarray(0, 8).toString('hex') !== signature) {
+    throw new Error('Expected a PNG screenshot.');
+  }
+
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let bytesPerPixel = 0;
+  const idatChunks: Buffer[] = [];
+
+  while (offset < png.length) {
+    const length = png.readUInt32BE(offset);
+    const type = png.subarray(offset + 4, offset + 8).toString('ascii');
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    const data = png.subarray(dataStart, dataEnd);
+
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      const bitDepth = data.readUInt8(8);
+      const colorType = data.readUInt8(9);
+      const interlace = data.readUInt8(12);
+
+      if (bitDepth !== 8 || ![2, 6].includes(colorType) || interlace !== 0) {
+        throw new Error('Expected Chromium to provide a non-interlaced 8-bit RGB or RGBA PNG.');
+      }
+
+      bytesPerPixel = colorType === 6 ? 4 : 3;
+    } else if (type === 'IDAT') {
+      idatChunks.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+
+    offset = dataEnd + 4;
+  }
+
+  const stride = width * bytesPerPixel;
+  const filtered = inflateSync(Buffer.concat(idatChunks));
+  const pixels = Buffer.alloc(stride * height);
+  let sourceOffset = 0;
+
+  const paeth = (left: number, above: number, upperLeft: number): number => {
+    const estimate = left + above - upperLeft;
+    const leftDistance = Math.abs(estimate - left);
+    const aboveDistance = Math.abs(estimate - above);
+    const upperLeftDistance = Math.abs(estimate - upperLeft);
+
+    return leftDistance <= aboveDistance && leftDistance <= upperLeftDistance
+      ? left
+      : aboveDistance <= upperLeftDistance
+        ? above
+        : upperLeft;
+  };
+
+  for (let row = 0; row < height; row += 1) {
+    const filter = filtered[sourceOffset++];
+    const targetOffset = row * stride;
+
+    for (let column = 0; column < stride; column += 1) {
+      const encoded = filtered[sourceOffset++]!;
+      const left = column >= bytesPerPixel ? pixels[targetOffset + column - bytesPerPixel]! : 0;
+      const above = row > 0 ? pixels[targetOffset - stride + column]! : 0;
+      const upperLeft =
+        row > 0 && column >= bytesPerPixel
+          ? pixels[targetOffset - stride + column - bytesPerPixel]!
+          : 0;
+      const predictor =
+        filter === 0
+          ? 0
+          : filter === 1
+            ? left
+            : filter === 2
+              ? above
+              : filter === 3
+                ? Math.floor((left + above) / 2)
+                : filter === 4
+                  ? paeth(left, above, upperLeft)
+                  : (() => {
+                      throw new Error(`Unsupported PNG filter ${filter}.`);
+                    })();
+
+      pixels[targetOffset + column] = (encoded + predictor) & 0xff;
+    }
+  }
+
+  return { width, height, bytesPerPixel, pixels };
+}
+
+function comparePngs(
+  left: DecodedPng,
+  right: DecodedPng,
+): {
+  readonly dimensionsMatch: boolean;
+  readonly mismatchedPixels: number;
+  readonly differenceBounds: readonly [number, number, number, number] | null;
+  readonly firstDifference: readonly [number, number, number, number, number] | null;
+} {
+  if (
+    left.width !== right.width ||
+    left.height !== right.height ||
+    left.bytesPerPixel !== right.bytesPerPixel
+  ) {
+    return {
+      dimensionsMatch: false,
+      mismatchedPixels: -1,
+      differenceBounds: null,
+      firstDifference: null,
+    };
+  }
+
+  let mismatchedPixels = 0;
+  let minX = left.width;
+  let minY = left.height;
+  let maxX = -1;
+  let maxY = -1;
+  let firstDifference: readonly [number, number, number, number, number] | null = null;
+
+  for (let pixel = 0; pixel < left.width * left.height; pixel += 1) {
+    const offset = pixel * left.bytesPerPixel;
+    let differs = false;
+
+    for (let channel = 0; channel < left.bytesPerPixel; channel += 1) {
+      if (left.pixels[offset + channel] !== right.pixels[offset + channel]) {
+        differs = true;
+        break;
+      }
+    }
+
+    if (differs) {
+      mismatchedPixels += 1;
+      const x = pixel % left.width;
+      const y = Math.floor(pixel / left.width);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+      firstDifference ??= [
+        x,
+        y,
+        left.pixels[offset]!,
+        left.pixels[offset + 1]!,
+        left.pixels[offset + 2]!,
+      ];
+    }
+  }
+
+  return {
+    dimensionsMatch: true,
+    mismatchedPixels,
+    differenceBounds: firstDifference === null ? null : [minX, minY, maxX, maxY],
+    firstDifference,
+  };
+}
 
 function contrastRatio(foreground: string, background: string): number {
   const parse = (value: string): readonly [number, number, number] => {
@@ -213,6 +393,14 @@ test('selects every dark colorway, applies root attributes, and keeps operationa
       tokenNames.map((name) => [name, styles.getPropertyValue(name).trim()]),
     );
   }, operationalTokenNames);
+  const initialCanvasTokens = await page.evaluate((tokenNames) => {
+    const styles = getComputedStyle(document.documentElement);
+    return Object.fromEntries(
+      tokenNames.map((name) => [name, styles.getPropertyValue(name).trim()]),
+    );
+  }, canvasTokenNames);
+  const markStructureColors = new Set<string>();
+  const markTerminalColors = new Set<string>();
 
   for (const colorway of colorways) {
     await colorwaySelector.selectOption(colorway.id);
@@ -221,44 +409,63 @@ test('selects every dark colorway, applies root attributes, and keeps operationa
     await expect(page.locator('html')).toHaveAttribute('data-resolved-appearance', 'dark');
     await expect(colorwaySelector).toHaveValue(colorway.id);
 
-    const themeState = await page.evaluate((tokenNames) => {
-      const rootStyles = getComputedStyle(document.documentElement);
-      const resolveColor = (value: string): string => {
-        const probe = document.createElement('span');
-        probe.style.color = value;
-        document.body.append(probe);
-        const color = getComputedStyle(probe).color;
-        probe.remove();
-        return color;
-      };
+    const themeState = await page.evaluate(
+      ({ canvasNames, stateNames }) => {
+        const rootStyles = getComputedStyle(document.documentElement);
+        const resolveColor = (value: string): string => {
+          const probe = document.createElement('span');
+          probe.style.color = value;
+          document.body.append(probe);
+          const color = getComputedStyle(probe).color;
+          probe.remove();
+          return color;
+        };
 
-      return {
-        operationalTokens: Object.fromEntries(
-          tokenNames.map((name) => [name, rootStyles.getPropertyValue(name).trim()]),
-        ),
-        header: getComputedStyle(document.querySelector<HTMLElement>('.hmi-header')!)
-          .backgroundColor,
-        navigation: getComputedStyle(document.querySelector<HTMLElement>('.studio-navigation')!)
-          .backgroundColor,
-        inspector: getComputedStyle(document.querySelector<HTMLElement>('.equipment-faceplate')!)
-          .backgroundColor,
-        selector: getComputedStyle(
-          document.querySelector<HTMLSelectElement>('#colorway-preference')!,
-        ).backgroundColor,
-        controls: getComputedStyle(
-          document.querySelector<HTMLButtonElement>('.diagram-controls button')!,
-        ).backgroundColor,
-        viewport: getComputedStyle(document.querySelector<HTMLElement>('.diagram-viewport')!)
-          .backgroundColor,
-        canvasFill: getComputedStyle(document.querySelector<SVGRectElement>('.schematic-canvas')!)
-          .fill,
-        surfaceOne: resolveColor(rootStyles.getPropertyValue('--surface-1')),
-        surfaceThree: resolveColor(rootStyles.getPropertyValue('--surface-3')),
-        diagramBackground: resolveColor(rootStyles.getPropertyValue('--diagram-background')),
-      };
-    }, operationalTokenNames);
+        return {
+          operationalTokens: Object.fromEntries(
+            stateNames.map((name) => [name, rootStyles.getPropertyValue(name).trim()]),
+          ),
+          canvasTokens: Object.fromEntries(
+            canvasNames.map((name) => [name, rootStyles.getPropertyValue(name).trim()]),
+          ),
+          header: getComputedStyle(document.querySelector<HTMLElement>('.hmi-header')!)
+            .backgroundColor,
+          navigation: getComputedStyle(document.querySelector<HTMLElement>('.studio-navigation')!)
+            .backgroundColor,
+          inspector: getComputedStyle(document.querySelector<HTMLElement>('.equipment-faceplate')!)
+            .backgroundColor,
+          selector: getComputedStyle(
+            document.querySelector<HTMLSelectElement>('#colorway-preference')!,
+          ).backgroundColor,
+          controls: getComputedStyle(
+            document.querySelector<HTMLButtonElement>('.diagram-controls button')!,
+          ).backgroundColor,
+          viewport: getComputedStyle(document.querySelector<HTMLElement>('.diagram-viewport')!)
+            .backgroundColor,
+          canvasFill: getComputedStyle(document.querySelector<SVGRectElement>('.schematic-canvas')!)
+            .fill,
+          mark: (() => {
+            const rects = Array.from(
+              document.querySelectorAll<SVGRectElement>('[data-testid="embra-mark"] rect'),
+            );
+
+            return {
+              structure: getComputedStyle(rects[0]!).fill,
+              terminal: getComputedStyle(rects.at(-1)!).fill,
+              expectedStructure: resolveColor(rootStyles.getPropertyValue('--brand-structure')),
+              expectedTerminal: resolveColor(rootStyles.getPropertyValue('--brand-terminal')),
+            };
+          })(),
+          surfaceOne: resolveColor(rootStyles.getPropertyValue('--surface-1')),
+          surfaceThree: resolveColor(rootStyles.getPropertyValue('--surface-3')),
+          diagramBackground: resolveColor(rootStyles.getPropertyValue('--diagram-background')),
+        };
+      },
+      { canvasNames: canvasTokenNames, stateNames: operationalTokenNames },
+    );
 
     expect(themeState.operationalTokens).toEqual(initialOperationalTokens);
+    expect(themeState.canvasTokens).toEqual(initialCanvasTokens);
     expect(themeState.header).toBe(themeState.surfaceOne);
     expect(themeState.navigation).toBe(themeState.surfaceOne);
     expect(themeState.inspector).toBe(themeState.surfaceOne);
@@ -266,10 +473,154 @@ test('selects every dark colorway, applies root attributes, and keeps operationa
     expect(themeState.controls).not.toBe(themeState.surfaceThree);
     expect(themeState.viewport).toBe(themeState.diagramBackground);
     expect(themeState.canvasFill).toBe(themeState.diagramBackground);
+    expect(themeState.mark.structure).toBe(themeState.mark.expectedStructure);
+    expect(themeState.mark.terminal).toBe(themeState.mark.expectedTerminal);
+    markStructureColors.add(themeState.mark.structure);
+    markTerminalColors.add(themeState.mark.terminal);
   }
+
+  expect(markStructureColors.size).toBeGreaterThan(1);
+  expect(markTerminalColors.size).toBe(1);
 });
 
-test('keeps the unbranded header compact without changing live operational state', async ({
+test('keeps the selected engineering canvas pixel-identical across colorways', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  await page.getByRole('button', { name: /select generator a/i }).click();
+
+  const diagram = page.getByTestId('electrical-diagram');
+  const readCanvasStyles = () =>
+    diagram.evaluate((svg) =>
+      Array.from(svg.querySelectorAll<SVGElement>('*')).map((element) => {
+        const style = getComputedStyle(element);
+        return [
+          element.tagName,
+          element.getAttribute('class'),
+          style.color,
+          style.fill,
+          style.stroke,
+          style.opacity,
+          style.visibility,
+          style.strokeDasharray,
+          style.strokeWidth,
+        ].join('|');
+      }),
+    );
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  const commandGoldStyles = await readCanvasStyles();
+  const diagramBounds = await diagram.boundingBox();
+  expect(diagramBounds).not.toBeNull();
+  await page.mouse.move(diagramBounds!.x + 8, diagramBounds!.y + 8);
+  const canvasClip = {
+    x: diagramBounds!.x + 1,
+    y: diagramBounds!.y + 1,
+    width: diagramBounds!.width - 2,
+    height: diagramBounds!.height - 2,
+  };
+  const commandGoldCanvas = await page.screenshot({ clip: canvasClip, animations: 'disabled' });
+
+  await openSettings(page);
+  await page.getByTestId('colorway-selector').selectOption('crimson-steel');
+  await closeSettings(page);
+
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  const crimsonSteelStyles = await readCanvasStyles();
+  expect(crimsonSteelStyles).toEqual(commandGoldStyles);
+  await page.mouse.move(diagramBounds!.x + 8, diagramBounds!.y + 8);
+  const crimsonSteelCanvas = await page.screenshot({ clip: canvasClip, animations: 'disabled' });
+  expect(
+    comparePngs(decodeChromiumPng(crimsonSteelCanvas), decodeChromiumPng(commandGoldCanvas)),
+  ).toEqual({
+    dimensionsMatch: true,
+    mismatchedPixels: 0,
+    differenceBounds: null,
+    firstDifference: null,
+  });
+});
+
+test('uses fixed semantic state colors, neutral chrome, and unavailable form cues', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  const initialColors = await page.evaluate(() => {
+    const styles = getComputedStyle(document.documentElement);
+    const resolve = (value: string): string => {
+      const probe = document.createElement('span');
+      probe.style.color = value;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    };
+
+    return {
+      normal: styles.getPropertyValue('--state-normal').trim(),
+      deEnergized: styles.getPropertyValue('--state-de-energized').trim(),
+      energized: resolve(styles.getPropertyValue('--state-energized')),
+      running: resolve(styles.getPropertyValue('--state-running')),
+      pausedReadout: getComputedStyle(
+        document.querySelector<HTMLElement>('[data-testid="simulation-status"]')!,
+      ).color,
+      clearAlarmReadout: getComputedStyle(
+        document.querySelector<HTMLElement>('[data-testid="header-alarm-count"]')!,
+      ).color,
+      warning: resolve(styles.getPropertyValue('--state-warning-text')),
+    };
+  });
+
+  expect(initialColors.normal).toBe('#c6d2de');
+  expect(initialColors.deEnergized).toBe('#6e8296');
+  expect(initialColors.energized).not.toBe(initialColors.running);
+  expect(initialColors.pausedReadout).not.toBe(initialColors.energized);
+  expect(initialColors.clearAlarmReadout).not.toBe(initialColors.warning);
+
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByTestId('simulation-status')).toHaveAttribute('data-state', 'running');
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  const runningReadout = await page
+    .getByTestId('simulation-status')
+    .evaluate((element) => getComputedStyle(element).color);
+  expect(runningReadout).not.toBe(initialColors.energized);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Utility loss' }).click();
+  const utility = page.getByTestId('equipment-symbol-UTILITY-A');
+  await expect(utility).toHaveClass(/schematic-node--unavailable/);
+  await expect(page.getByTestId('header-alarm-count')).toHaveAttribute('data-active', 'true');
+
+  const unavailableForm = await utility.evaluate((node) => {
+    const svgNode = node as SVGGraphicsElement;
+    const plate = node.querySelector<SVGRectElement>('.schematic-node__label-plate');
+    const pattern = svgNode.ownerSVGElement?.querySelector<SVGPatternElement>('#unavailable-hatch');
+
+    return {
+      hatchTransform: pattern?.getAttribute('patternTransform'),
+      hasHatchBackground: pattern?.querySelector('.unavailable-hatch__background') !== null,
+      hasHatchLine: pattern?.querySelector('.unavailable-hatch__line') !== null,
+      plateFill: plate === null ? '' : getComputedStyle(plate).fill,
+      symbolOpacity: getComputedStyle(node.querySelector<SVGGElement>('.schematic-symbol')!)
+        .opacity,
+    };
+  });
+
+  expect(unavailableForm.hatchTransform).toBe('rotate(45)');
+  expect(unavailableForm.hasHatchBackground).toBe(true);
+  expect(unavailableForm.hasHatchLine).toBe(true);
+  expect(unavailableForm.plateFill).toContain('unavailable-hatch');
+  expect(unavailableForm.symbolOpacity).toBe('0.55');
+});
+
+test('keeps the compact EMBRA header without changing live operational state', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1920, height: 1200 });
@@ -290,7 +641,7 @@ test('keeps the unbranded header compact without changing live operational state
     const headerBounds = header.getBoundingClientRect();
 
     return {
-      hasBrand: header.querySelector('[data-testid="emma-brand"], .hmi-header__identity') !== null,
+      hasEmbraMark: header.querySelector('[data-testid="embra-mark"]') !== null,
       text: header.textContent?.replace(/\s+/g, ' ').trim() ?? '',
       controlsInHeader: controls.every((control) => {
         const bounds = control.getBoundingClientRect();
@@ -300,10 +651,8 @@ test('keeps the unbranded header compact without changing live operational state
     };
   });
 
-  expect(geometry.hasBrand).toBe(false);
-  expect(geometry.text).not.toMatch(
-    /EMMA|Critical Facilities Lab|Electrical & Mechanical Mastery/i,
-  );
+  expect(geometry.hasEmbraMark).toBe(true);
+  expect(geometry.text).toContain('EMBRA');
   expect(geometry.controlsInHeader).toBe(true);
   expect(geometry.noPageOverflow).toBe(true);
   await openSettings(page);
@@ -1284,8 +1633,7 @@ test('uses a compact single-row operations header with a persistent alarm strip'
         readoutsDoNotOverlap: readoutBounds.every((bounds, index) =>
           readoutBounds.slice(index + 1).every((otherBounds) => !intersects(bounds, otherBounds)),
         ),
-        hasBrandOrIdentity:
-          element.querySelector('[data-testid="emma-brand"], .hmi-header__identity') !== null,
+        hasEmbraMark: element.querySelector('[data-testid="embra-mark"]') !== null,
         statusDoesNotOverlapCommands:
           statusBounds !== undefined && commandRegionBounds !== undefined
             ? !intersects(statusBounds, commandRegionBounds)
@@ -1337,7 +1685,7 @@ test('uses a compact single-row operations header with a persistent alarm strip'
     expect(geometry.readoutTexts).toContain('Alarms0 Active');
     expect(geometry.readoutsAreUnclipped).toBe(true);
     expect(geometry.readoutsDoNotOverlap).toBe(true);
-    expect(geometry.hasBrandOrIdentity).toBe(false);
+    expect(geometry.hasEmbraMark).toBe(true);
     expect(geometry.statusDoesNotOverlapCommands).toBe(true);
     expect(geometry.operationsContainCommands).toBe(true);
     expect(geometry.settingsIsVisible).toBe(true);

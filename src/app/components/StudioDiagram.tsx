@@ -770,6 +770,16 @@ export function StudioDiagram({
             >
               <path className="connection__direction-marker" d="M 0 0 L 12 6 L 0 12 z" />
             </marker>
+            <pattern
+              id="unavailable-hatch"
+              width="8"
+              height="8"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
+              <rect className="unavailable-hatch__background" width="8" height="8" />
+              <line className="unavailable-hatch__line" x1="0" y1="0" x2="0" y2="8" />
+            </pattern>
           </defs>
           <rect
             className="schematic-canvas"

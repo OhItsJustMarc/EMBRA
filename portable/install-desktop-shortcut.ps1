@@ -17,12 +17,12 @@ if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {
   throw 'launch.bat could not be found beside the shortcut installer.'
 }
 
-$shortcutPath = Join-Path $shortcutDirectory 'Critical Facilities Lab.lnk'
+$shortcutPath = Join-Path $shortcutDirectory 'EMBRA.lnk'
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = $launcherPath
 $shortcut.WorkingDirectory = $packageDirectory
-$shortcut.Description = 'Launch Critical Facilities Lab'
+$shortcut.Description = 'Launch EMBRA'
 $shortcut.IconLocation = "$env:SystemRoot\System32\shell32.dll,220"
 $shortcut.Save()
 

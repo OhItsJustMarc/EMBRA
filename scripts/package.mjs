@@ -18,6 +18,7 @@ if (typeof packageMetadata.portableChecksumName !== 'string') {
 const distributionDirectory = resolve(projectRoot, 'dist');
 const portableRoot = resolve(projectRoot, 'dist-portable');
 const portableDirectory = resolve(portableRoot, 'critical-facilities-lab');
+const retiredBrandDirectory = resolve(portableDirectory, 'www', 'assets', 'brand');
 const releaseDirectory = resolve(projectRoot, 'release');
 const archivePath = resolve(releaseDirectory, packageMetadata.portableArtifactName);
 const checksumPath = resolve(releaseDirectory, packageMetadata.portableChecksumName);
@@ -44,6 +45,10 @@ async function copyPackageFiles() {
       recursive: true,
     });
   }
+
+  // The retained source-art asset set is covered by a separate migration task;
+  // it is neither referenced by EMBRA nor allowed into the public distribution.
+  await rm(retiredBrandDirectory, { recursive: true, force: true });
 }
 
 async function verifyStagingDirectory() {
@@ -171,7 +176,8 @@ async function verifyArchive() {
         entry.includes('/src/') ||
         entry.includes('/tests/') ||
         entry.includes('/node_modules/') ||
-        entry.includes('/.git/'),
+        entry.includes('/.git/') ||
+        entry.toLowerCase().includes('/emma-'),
     )
   ) {
     throw new Error('Portable ZIP contains development source or tooling.');

@@ -8,7 +8,7 @@ if %ERRORLEVEL% EQU 0 goto run_with_py
 where python >nul 2>nul
 if %ERRORLEVEL% EQU 0 goto run_with_python
 
-echo Python 3 is required to launch Critical Facilities Lab.
+echo Python 3 is required to launch EMBRA.
 endlocal & exit /b 1
 
 :run_with_py

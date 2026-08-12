@@ -17,7 +17,7 @@ LOCAL_SERVER = PROJECT_ROOT / 'scripts' / 'local_server.py'
 WINDOWS_LAUNCHER = PROJECT_ROOT / 'portable' / 'launch.bat'
 WINDOWS_SHORTCUT_INSTALLER = PROJECT_ROOT / 'portable' / 'Install Desktop Shortcut.bat'
 WINDOWS_SHORTCUT_SCRIPT = PROJECT_ROOT / 'portable' / 'install-desktop-shortcut.ps1'
-WINDOWS_SHORTCUT_NAME = 'Critical Facilities Lab.lnk'
+WINDOWS_SHORTCUT_NAME = 'EMBRA.lnk'
 
 
 def available_port() -> int:

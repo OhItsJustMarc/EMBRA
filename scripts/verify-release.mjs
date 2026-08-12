@@ -74,7 +74,8 @@ if (
       entry.includes('/src/') ||
       entry.includes('/tests/') ||
       entry.includes('/node_modules/') ||
-      entry.includes('/.git/'),
+      entry.includes('/.git/') ||
+      entry.toLowerCase().includes('/emma-'),
   )
 ) {
   throw new Error('Portable ZIP contains development source or tooling.');

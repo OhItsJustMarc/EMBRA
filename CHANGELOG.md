@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- EMMA MVP 0.1 release identity in the application footer, release-candidate checklist, current
+- EMBRA MVP 0.1 release identity in the application footer, release-candidate checklist, current
   quick start, portable-operation guidance, manual acceptance matrix, training disclaimer, and
   recovery/troubleshooting instructions.
 - SHA-256 sidecar generation for the phase-neutral portable ZIP plus `npm.cmd run verify:release`

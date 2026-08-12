@@ -53,7 +53,7 @@ class OfflineThreadingHTTPServer(ThreadingHTTPServer):
 
 
 def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description='Serve a static Critical Facilities Lab build.')
+    parser = argparse.ArgumentParser(description='Serve a static EMBRA build.')
     parser.add_argument('--directory', default='www', help='Static build directory to serve.')
     parser.add_argument('--host', default='127.0.0.1', help='Host interface to bind.')
     parser.add_argument('--port', default=8000, type=int, help='TCP port to bind.')
@@ -79,7 +79,7 @@ def main() -> None:
         windows_port_unavailable = {10013, 10048}
         if error.errno in address_in_use or getattr(error, 'winerror', None) in windows_port_unavailable:
             raise SystemExit(
-                f'Cannot start Critical Facilities Lab: port {arguments.port} is already in use. '
+                f'Cannot start EMBRA: port {arguments.port} is already in use. '
                 'Close the other local application or choose a free port.'
             ) from None
         raise

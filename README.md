@@ -133,10 +133,10 @@ and standard operator paths do not require hover or right-click interaction.
 
 ## Release quality
 
-The accepted release gate includes strict TypeScript checking, linting, formatting, a clean
-dependency installation and security audit, 84 Vitest tests, 2 asset tests, 6 packaged-server
-tests, 56 Playwright browser tests, production build and PWA checks, portable archive/checksum
-verification, portable offline reload, and Windows launcher lifecycle coverage.
+The release gate includes strict TypeScript checking, linting, formatting, a clean dependency
+installation and security audit, 88 Vitest tests, 2 asset tests, 6 packaged-server tests, 58
+Playwright browser tests, production build and PWA checks, portable archive/checksum verification,
+portable offline reload, and Windows launcher lifecycle coverage.
 
 For repository verification:
 

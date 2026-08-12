@@ -93,9 +93,11 @@ try {
   const currentHmi = await page
     .locator('[data-build-marker="phase-5-integrated-scenario"]')
     .count();
-  if (currentHmi !== 1 || requests.length !== 0) {
+  const embraMark = await page.getByTestId('embra-mark').count();
+  const pageTitle = await page.title();
+  if (currentHmi !== 1 || embraMark !== 1 || pageTitle !== 'EMBRA' || requests.length !== 0) {
     throw new Error(
-      'The staged portable HMI did not pass current-shell or offline-request checks.',
+      'The staged portable HMI did not pass EMBRA branding, current-shell, or offline-request checks.',
     );
   }
   console.log(`Verified portable offline reload at ${address}`);

@@ -6,6 +6,7 @@ describe('App', () => {
   it('renders the accepted HMI around the live Phase 3 electrical kernel', () => {
     const markup = renderToStaticMarkup(<App />);
 
+    expect(markup).toContain('EMBRA');
     expect(markup).toContain('Electrical Studio');
     expect(markup).toContain('Settings');
     expect(markup).toContain('Clear');

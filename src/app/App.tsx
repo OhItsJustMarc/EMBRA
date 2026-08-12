@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { EquipmentFaceplate } from '@/app/components/EquipmentFaceplate';
+import { EmbraLockup } from '@/app/components/EmbraMark';
 import { DisplayPreferences } from '@/app/components/DisplayPreferences';
 import { PersistentAlarmStrip } from '@/app/components/PersistentAlarmStrip';
 import { ScenarioPanel } from '@/app/components/ScenarioPanel';
@@ -430,6 +431,9 @@ export function App(): React.JSX.Element {
 
       <header className="hmi-header" aria-label="Facility header">
         <div className="hmi-header__operations" data-testid="header-operations">
+          <div className="hmi-header__brand" data-testid="embra-mark">
+            <EmbraLockup size={28} />
+          </div>
           <div className="hmi-header__readouts" aria-label="Training session status">
             <div className="hmi-header__readout hmi-header__readout--view">
               <span>View</span>
@@ -445,6 +449,7 @@ export function App(): React.JSX.Element {
                 aria-label="Shared facility kernel simulation status"
                 aria-describedby="simulation-status-guidance"
                 data-testid="simulation-status"
+                data-state={electricalState.clock.status}
               >
                 {electricalState.clock.status === 'running' ? 'Running' : 'Paused'}
               </strong>
@@ -462,7 +467,12 @@ export function App(): React.JSX.Element {
             </div>
             <div className="hmi-header__readout alarm-summary-readout">
               <span>Alarms</span>
-              <strong data-testid="header-alarm-count">{activeAlarms.length} Active</strong>
+              <strong
+                data-testid="header-alarm-count"
+                data-active={activeAlarms.length > 0 ? 'true' : 'false'}
+              >
+                {activeAlarms.length} Active
+              </strong>
             </div>
           </div>
           <div className="hmi-header__actions">

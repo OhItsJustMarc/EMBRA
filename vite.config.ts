@@ -14,23 +14,19 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Critical Facilities Lab',
-        short_name: 'Facilities Lab',
+        name: 'EMBRA',
+        short_name: 'EMBRA',
         description: 'Offline critical-facilities operations training application.',
         theme_color: '#0c1b2a',
         background_color: '#0c1b2a',
         display: 'standalone',
         icons: [
+          { src: 'embra-tile-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'embra-tile-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           {
-            src: 'icons/app-icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any',
-          },
-          {
-            src: 'icons/app-icon-maskable.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: 'embra-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'maskable',
           },
         ],
@@ -38,6 +34,7 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         clientsClaim: true,
+        globIgnores: ['assets/brand/emma-*.png'],
         globPatterns: ['**/*.{css,html,ico,js,json,png,svg,webmanifest}'],
         navigateFallback: '/index.html',
         skipWaiting: true,

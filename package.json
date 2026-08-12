@@ -4,7 +4,7 @@
   "private": true,
   "portableArtifactName": "critical-facilities-lab-mvp-0.1.zip",
   "portableChecksumName": "critical-facilities-lab-mvp-0.1.zip.sha256",
-  "description": "Offline browser foundation for the Critical Facilities Lab training application.",
+  "description": "Offline browser-based critical-facilities training simulator.",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"

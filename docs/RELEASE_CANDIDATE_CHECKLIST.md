@@ -82,8 +82,8 @@ recorded in this repository.
 - Complete the keyboard path: skip link, studio navigation, diagram selection, faceplate tabs,
   controls, timeline, scenario actions, and reset. Confirm visible focus, meaningful accessible
   names/status, no focus trap, and text that does not rely on color alone.
-- Test light, dark, and all relevant colorways; test Full, Reduced, and Off motion. Reduced/Off
-  motion must retain textual state information.
+- Test all dark colorways plus Full, Reduced, and Off motion. Reduced/Off motion must retain
+  textual state information.
 - Have qualified electrical and mechanical reviewers confirm that the documented MVP assumptions
   remain clearly marked as training-only. Have pilot users complete the golden scenario and record
   usability observations separately from automated results.

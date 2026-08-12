@@ -35,7 +35,9 @@ required files, checksum, single portable root, and absence of development tooli
 
 1. Extract the ZIP outside the source repository. A path with spaces is supported.
 2. Double-click `launch.bat` from the extracted `critical-facilities-lab` folder.
-3. Open `http://127.0.0.1:8000/` if a browser window is not already open.
+3. After the launcher reports that it is serving the application, open
+   `http://127.0.0.1:8000/` in a browser. The Windows launcher does not open a browser
+   automatically.
 4. Keep the command window open while using EMBRA.
 5. Press `Ctrl+C` or close that command window to stop the attached Python server. It releases
    port 8000 with the launcher process tree.
