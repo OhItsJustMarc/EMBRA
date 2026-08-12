@@ -62,3 +62,12 @@ The specification is ready for documentation closeout, subject to the two explic
 0.2A implementation blockers: (1) reconcile the UPS 1,000 kW JSON vs 750 kW live-engineering
 conflict and (2) establish one authority for duplicated 0.2 engineering values. Neither blocks
 this docs-only specification freeze, and neither authorizes MVP 0.2 implementation in this task.
+
+## 0.2A disposition update — 2026-08-12
+
+The 0.2A implementation resolves both listed implementation blockers without rewriting MVP 0.1
+history: `content/facilities/mvp01-facility.json` now records the frozen 750 kW UPS-A value, and
+`src/electrical/mvp02/definition.ts` is the sole executable authority for the new fixed 0.2A
+electrical values, assets, paths, and load accounting. The topology solver and tests derive from
+that definition. See [`MVP_0_2A_ELECTRICAL_ARCHITECTURE.md`](MVP_0_2A_ELECTRICAL_ARCHITECTURE.md)
+for the static-solver boundary and deferred behavior.

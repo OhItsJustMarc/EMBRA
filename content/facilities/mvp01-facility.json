@@ -40,7 +40,7 @@
     {
       "id": "UPS-A",
       "type": "UPS",
-      "ratingKw": 1000,
+      "ratingKw": 750,
       "batteryRuntimeMinutes": 10
     },
     {
