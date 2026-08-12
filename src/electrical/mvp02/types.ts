@@ -71,6 +71,7 @@ export interface Mvp02ElectricalEngineering {
   readonly nominalMvVoltageV: 13200;
   readonly nominalLvVoltageV: 480;
   readonly nominalItVoltageV: 208;
+  readonly facilitySizingPowerFactor: 0.9;
   readonly utilityFeederAmpacityA: 1200;
   readonly generatorCapacityKw: 1000;
   readonly generatorRatingKva: 1250;
@@ -99,6 +100,46 @@ export interface Mvp02ElectricalEngineering {
   readonly totalItLoadKw: 600;
   readonly normalTrainALoadKw: 350;
   readonly normalTrainBLoadKw: 250;
+  /**
+   * Frozen 0.2B controls and instrumentation settings. Keeping them alongside
+   * the physical/rating definition prevents the runtime and tests from
+   * maintaining a second, drifting copy of the reference values.
+   */
+  readonly controls: {
+    readonly breakerMotionMs: 1000;
+    readonly breakerDisagreementMs: 500;
+    readonly utilityLossValidationMs: 3000;
+    readonly utilityRecoveryGoodMs: 5000;
+    readonly generatorStartRequestMs: 2000;
+    readonly generatorCrankMs: 5000;
+    readonly generatorStabilizationMs: 5000;
+    readonly generatorMaxAttempts: 3;
+    readonly transferVerificationMs: 1000;
+    readonly transformerOverloadMs: 10000;
+    readonly transformerTripTemperatureC: 200;
+    readonly transformerTripTemperatureMs: 5000;
+    readonly feederOverloadMs: 5000;
+    readonly upsBatteryRuntimeAtFullLoadMs: 600000;
+    readonly upsBatteryLowPercent: 20;
+    readonly upsNormalOverloadMs: 600000;
+    readonly upsSevereOverloadMs: 60000;
+    readonly upsInstantOverloadMs: 200;
+    readonly stsSourceValidationMs: 20;
+    readonly stsSyncValidationMs: 100;
+    readonly stsRetransferStableMs: 3000;
+    readonly stsTransferInhibitA: 312.5;
+    readonly stsTransferInhibitMs: 20;
+    readonly stsResetInhibitMs: 3000;
+    readonly analogDisagreementMs: 5000;
+    readonly meterTolerance: {
+      readonly voltagePercent: 0.5;
+      readonly currentPercent: 1;
+      readonly powerPercent: 1;
+      readonly frequencyHz: 0.02;
+      readonly phaseAngleDegrees: 1;
+      readonly transformerTemperatureC: 2;
+    };
+  };
 }
 
 export interface Mvp02ElectricalDefinition {
@@ -117,6 +158,8 @@ export interface Mvp02ElectricalStaticConditions {
   readonly availableSources?: Partial<Readonly<Record<Mvp02SourceId, boolean>>>;
   readonly openSwitchAssetIds?: readonly string[];
   readonly closedSwitchAssetIds?: readonly string[];
+  /** Dynamic controls may make a fixed asset unavailable without changing topology. */
+  readonly unavailableAssetIds?: readonly string[];
   readonly stsSelectedSource?: Mvp02StsSource;
 }
 

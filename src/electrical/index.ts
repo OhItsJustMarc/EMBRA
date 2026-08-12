@@ -8,6 +8,8 @@ export { electricalEngineering, electricalFailureIds } from '@/electrical/defini
 export {
   mvp02ElectricalDefinition,
   mvp02ElectricalEngineering,
+  createMvp02ElectricalKernel,
+  mvp02FailureIds,
   solveMvp02ElectricalTopology,
 } from '@/electrical/mvp02';
 export type * from '@/electrical/mvp02';

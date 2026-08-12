@@ -30,6 +30,12 @@ function isConnectionActive(
   assets: ReadonlyMap<string, Mvp02ElectricalAsset>,
   conditions: Mvp02ElectricalStaticConditions,
 ): boolean {
+  if (
+    conditions.unavailableAssetIds?.includes(connection.fromAssetId) ||
+    conditions.unavailableAssetIds?.includes(connection.toAssetId)
+  ) {
+    return false;
+  }
   if (connection.stsSource !== undefined) {
     return (conditions.stsSelectedSource ?? 'A') === connection.stsSource;
   }
@@ -77,7 +83,11 @@ function solveEnergization(
   const reachableSources = new Map<string, Set<Mvp02SourceId>>();
   const queue: Array<{ readonly assetId: string; readonly sourceId: Mvp02SourceId }> = [];
   for (const asset of definition.assets) {
-    if (asset.sourceId !== undefined && sourceAvailability[asset.sourceId]) {
+    if (
+      asset.sourceId !== undefined &&
+      sourceAvailability[asset.sourceId] &&
+      !conditions.unavailableAssetIds?.includes(asset.id)
+    ) {
       queue.push({ assetId: asset.id, sourceId: asset.sourceId });
     }
   }
