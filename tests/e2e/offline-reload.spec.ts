@@ -1483,10 +1483,16 @@ test('presents stable, explicit armed states for existing failure-injection comm
   await expect(utilityLoss.locator('.failure-control__label')).toHaveText('Utility loss');
   await expect(utilityLoss.locator('.failure-control__state')).toHaveText('Available');
   await expect(utilityLoss.locator('.failure-control__indicator')).toBeVisible();
+  await expect(failurePanel.getByRole('button', { name: /^clear /i })).toHaveCount(0);
+  await expect(failurePanel.getByRole('button', { name: /clear all/i })).toHaveCount(0);
 
   const initialBounds = await utilityLoss.boundingBox();
   expect(initialBounds).not.toBeNull();
   expect(initialBounds!.height).toBeGreaterThanOrEqual(44);
+  await failurePanel.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath('pass5-failure-controls-0-armed-1920x1080.png'),
+  });
 
   await utilityLoss.click();
   await expect(armedCount).toHaveText('1 armed failure');
@@ -1503,7 +1509,9 @@ test('presents stable, explicit armed states for existing failure-injection comm
     page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).resolves.toBe(true);
   await failurePanel.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('pass5-failure-controls-1920x1080.png') });
+  await page.screenshot({
+    path: testInfo.outputPath('pass5-failure-controls-1-armed-1920x1080.png'),
+  });
 
   await generatorStartFail.click();
   await expect(armedCount).toHaveText('2 armed failures');
@@ -1511,6 +1519,43 @@ test('presents stable, explicit armed states for existing failure-injection comm
     'Generator start fail',
   );
   await expect(generatorStartFail.locator('.failure-control__state')).toHaveText('Armed');
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).resolves.toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath('pass5-failure-controls-2-armed-1920x1080.png'),
+  });
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByTestId('colorway-selector').selectOption('emerald-signal');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).toHaveAttribute('data-theme-family', 'emerald-signal');
+  const colorwayState = await utilityLoss.evaluate((control) => {
+    const activeStyles = getComputedStyle(control);
+    const inactive = control.parentElement?.querySelector<HTMLElement>(
+      '.failure-control[data-armed="false"]',
+    );
+    if (inactive === null || inactive === undefined)
+      throw new Error('Missing inactive failure control.');
+    const inactiveStyles = getComputedStyle(inactive);
+    return {
+      activeBorder: activeStyles.borderColor,
+      inactiveBorder: inactiveStyles.borderColor,
+      activeSurface: activeStyles.backgroundColor,
+      inactiveSurface: inactiveStyles.backgroundColor,
+    };
+  });
+  expect(colorwayState.activeBorder).not.toBe(colorwayState.inactiveBorder);
+  expect(colorwayState.activeSurface).not.toBe(colorwayState.inactiveSurface);
+
+  await page.setViewportSize({ width: 1536, height: 864 });
+  await failurePanel.scrollIntoViewIfNeeded();
+  const wideGridGeometry = await failurePanel.locator('.failure-controls').evaluate((controls) => ({
+    columns: getComputedStyle(controls).gridTemplateColumns.split(' ').length,
+    pageFits: document.documentElement.scrollWidth <= window.innerWidth,
+  }));
+  expect(wideGridGeometry.columns).toBe(2);
+  expect(wideGridGeometry.pageFits).toBe(true);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await failurePanel.scrollIntoViewIfNeeded();
@@ -1541,6 +1586,8 @@ test('presents stable, explicit armed states for existing failure-injection comm
   await page.getByTestId('interaction-selector').selectOption('touch');
   await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('data-interaction-mode', 'touch');
+  await generatorStartFail.click();
+  await expect(armedCount).toHaveText('1 armed failure');
   await failurePanel.scrollIntoViewIfNeeded();
   await expect(utilityLoss).toHaveAttribute('aria-pressed', 'true');
   await expect(utilityLoss.locator('.failure-control__state')).toHaveText('Armed');
@@ -1555,12 +1602,29 @@ test('presents stable, explicit armed states for existing failure-injection comm
   });
 
   await utilityLoss.click();
-  await expect(armedCount).toHaveText('1 armed failure');
+  await expect(armedCount).toHaveText('Available');
   await expect(utilityLoss).toHaveAttribute('aria-pressed', 'false');
   await expect(utilityLoss.locator('.failure-control__state')).toHaveText('Available');
-  await generatorStartFail.click();
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.getByRole('button', { name: 'Mechanical Studio' }).click();
+  const mechanicalPanel = page.getByRole('region', { name: 'Failure injection' });
+  const valveFalseIndication = mechanicalPanel.getByRole('button', {
+    name: /valve false indication/i,
+  });
   await expect(armedCount).toHaveText('Available');
-  await expect(generatorStartFail.locator('.failure-control__state')).toHaveText('Available');
+  await expect(valveFalseIndication.locator('.failure-control__label')).toHaveText(
+    'Valve false indication',
+  );
+  await valveFalseIndication.click();
+  await expect(armedCount).toHaveText('1 armed failure');
+  await expect(valveFalseIndication).toHaveAttribute('aria-pressed', 'true');
+  await expect(valveFalseIndication.locator('.failure-control__state')).toHaveText('Armed');
+  await mechanicalPanel.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('pass5-mechanical-1-armed-1920x1080.png') });
+  await valveFalseIndication.click();
+  await expect(armedCount).toHaveText('Available');
+  await expect(valveFalseIndication.locator('.failure-control__state')).toHaveText('Available');
 });
 
 test('routes electrical controls through the kernel and exposes rejection evidence', async ({
@@ -2127,7 +2191,7 @@ test('activates, clears, and resets valve false indication through the Mechanica
   await expect(timeline).toContainText('Alarm Activated');
   await expect(timeline).toContainText('Domain Mechanical State');
 
-  await page.getByRole('button', { name: 'Clear Valve false indication' }).click();
+  await page.getByRole('button', { name: 'Valve false indication' }).click();
   await expect(stateValue('Indicated')).toHaveText('100% open');
   await expect(page.getByTestId('faceplate-divergence-summary')).toHaveCount(0);
   await expect(alarms).not.toContainText('Valve position disagreement');
