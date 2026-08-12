@@ -207,7 +207,13 @@ export interface Mvp02ElectricalControlState {
   readonly transfers: Readonly<Record<Train, TransferRuntime>>;
   readonly sts: StsRuntime;
   readonly measurements: Readonly<Record<string, MeasurementRuntime>>;
+  /** IT demand on the post-UPS distribution path; mechanical load is LV-side. */
   readonly trainDemandKw: Readonly<Record<Train, number>>;
+  /**
+   * Immutable 0.2E input published by the mechanical domain.  It is kept
+   * separate from IT demand so capacity/protection never double-counts a load.
+   */
+  readonly mechanicalDemandKw: Readonly<Record<Train, number>>;
   readonly projection: Mvp02ElectricalStaticProjection;
   readonly firstOut?: { readonly failureId: string; readonly correlationId: string };
 }
@@ -410,8 +416,9 @@ function initialDomainState(): Mvp02ElectricalControlState {
       },
     },
     trainDemandKw: { A: e.normalTrainALoadKw, B: e.normalTrainBLoadKw },
+    mechanicalDemandKw: { A: 0, B: 0 },
   };
-  return { ...base, projection: solveProjection(base) };
+  return { ...base, projection: projectMvp02ElectricalControlState(base) };
 }
 
 function isFailureActive(runtime: RuntimeState, failureId: string): boolean {
@@ -479,7 +486,12 @@ function pduOverload(state: Mvp02ElectricalControlState, train: Train): boolean 
   );
 }
 
-function solveProjection(
+/** Transformer and source loading include LV mechanical branches; UPS/PDU loading does not. */
+function totalTrainDemandKw(state: Mvp02ElectricalControlState, train: Train): number {
+  return state.trainDemandKw[train] + state.mechanicalDemandKw[train];
+}
+
+export function projectMvp02ElectricalControlState(
   state: Omit<Mvp02ElectricalControlState, 'projection'> | Mvp02ElectricalControlState,
   runtime?: RuntimeState,
 ): Mvp02ElectricalStaticProjection {
@@ -512,12 +524,45 @@ function solveProjection(
     if (ups.mode === 'OUTPUT_UNAVAILABLE' && !openSwitchAssetIds.includes(`UOB-${train}`))
       openSwitchAssetIds.push(`UOB-${train}`);
   }
-  return solveMvp02ElectricalTopology(mvp02ElectricalDefinition, {
+  const projection = solveMvp02ElectricalTopology(mvp02ElectricalDefinition, {
     availableSources,
     openSwitchAssetIds,
     unavailableAssetIds,
     stsSelectedSource: completeState.sts.activeSource,
   });
+  const mechanicalDemand = completeState.mechanicalDemandKw ?? { A: 0, B: 0 };
+  if (mechanicalDemand.A === 0 && mechanicalDemand.B === 0) return projection;
+  const augmentedTrains = Object.fromEntries(
+    trains.map((train) => {
+      const previous = projection.trains[train];
+      const connectedLoadKw = previous.connectedLoadKw + mechanicalDemand[train];
+      return [
+        train,
+        {
+          ...previous,
+          connectedLoadKw,
+          loadingPercent:
+            previous.availableCapacityKw === 0
+              ? 0
+              : Number(((connectedLoadKw / previous.availableCapacityKw) * 100).toFixed(3)),
+        },
+      ];
+    }),
+  ) as Mvp02ElectricalStaticProjection['trains'];
+  const checksumInput = {
+    definitionId: projection.definitionId,
+    assets: projection.assets,
+    loads: projection.loads,
+    trains: augmentedTrains,
+    totalItDemandKw: projection.totalItDemandKw,
+    deliveredItLoadKw: projection.deliveredItLoadKw,
+    unservedItLoadKw: projection.unservedItLoadKw,
+    sourceConflictAssetIds: projection.sourceConflictAssetIds,
+  };
+  return {
+    ...checksumInput,
+    checksum: checksumValue(checksumInput as unknown as JsonValue),
+  };
 }
 
 function copyState(
@@ -525,7 +570,7 @@ function copyState(
   patch: Partial<Mvp02ElectricalControlState>,
 ): Mvp02ElectricalControlState {
   const next = { ...state, ...patch } as Mvp02ElectricalControlState;
-  return { ...next, projection: solveProjection(next) };
+  return { ...next, projection: projectMvp02ElectricalControlState(next) };
 }
 
 function stateAction(state: Mvp02ElectricalControlState): DomainAction {
@@ -1314,7 +1359,9 @@ function reconcileUps(
     }),
   ) as Mvp02ElectricalControlState['ups'];
   next = copyState(next, { ups });
-  return runtime === undefined ? next : { ...next, projection: solveProjection(next, runtime) };
+  return runtime === undefined
+    ? next
+    : { ...next, projection: projectMvp02ElectricalControlState(next, runtime) };
 }
 
 function armTimedConditions(
@@ -1359,7 +1406,7 @@ function armTimedConditions(
   const transformers = Object.fromEntries(
     trains.map((train) => {
       const transformer = state.transformers[train];
-      const overload = state.trainDemandKw[train] > e.transformerUsableCapacityKw;
+      const overload = totalTrainDemandKw(state, train) > e.transformerUsableCapacityKw;
       return [
         train,
         {
@@ -1513,7 +1560,7 @@ function stabilize(runtime: RuntimeState): readonly DomainAction[] {
   const original = stateOf(runtime);
   const correlationId = runtime.events.at(-1)?.correlationId ?? 'mvp02-baseline';
   let next = applyFailureState(original, runtime);
-  next = { ...next, projection: solveProjection(next, runtime) };
+  next = { ...next, projection: projectMvp02ElectricalControlState(next, runtime) };
   next = reconcileUps(next, runtime);
   next = armTimedConditions(next, runtime.clock.currentTimeMs);
   let firstOut = next.firstOut;
@@ -2019,7 +2066,7 @@ function handleDue(
     ];
   }
   if (kind === 'transformer-overload' && train !== undefined) {
-    if (state.trainDemandKw[train] <= e.transformerUsableCapacityKw) return [];
+    if (totalTrainDemandKw(state, train) <= e.transformerUsableCapacityKw) return [];
     const transformer = state.transformers[train];
     const next = copyState(state, {
       transformers: {
@@ -2417,7 +2464,7 @@ function alarmConditions(runtime: RuntimeState): Readonly<Record<string, boolean
   };
 }
 
-const alarmIds = [
+export const mvp02ElectricalAlarmIds = [
   'mvp02-utility-a-unavailable',
   'mvp02-utility-b-unavailable',
   'mvp02-breaker-position-disagreement',
@@ -2442,7 +2489,7 @@ const alarmIds = [
   'mvp02-sts-failed',
 ] as const;
 
-const adapter: DomainAdapter = {
+export const mvp02ElectricalDomainAdapter: DomainAdapter = {
   id: domainId,
   initialState: initialDomainState() as unknown as JsonValue,
   isCommand: (command): command is DomainCommand =>
@@ -2466,7 +2513,7 @@ const definitions: SimulationDefinitions = {
   id: 'embra-mvp-0.2-electrical-controls',
   equipment: [],
   failures: mvp02FailureIds.map((id) => ({ id, clearable: true })),
-  alarms: alarmIds.map((id) => ({
+  alarms: mvp02ElectricalAlarmIds.map((id) => ({
     id,
     severity:
       id.includes('output-unavailable') || id.includes('lockout') || id.includes('utility')
@@ -2476,7 +2523,7 @@ const definitions: SimulationDefinitions = {
   maxStabilizationIterations: 32,
 };
 
-function mapCommand(command: Mvp02ElectricalCommand): SimulationCommand {
+export function mapMvp02ElectricalCommand(command: Mvp02ElectricalCommand): SimulationCommand {
   if (command.type === 'mvp02.failure.set')
     return command.active
       ? {
@@ -2579,11 +2626,13 @@ function project(runtime: RuntimeState): ReturnType<Mvp02ElectricalKernel['getSt
  * reducers, control decisions, and projections for the frozen 0.2 topology.
  */
 export function createMvp02ElectricalKernel(): Mvp02ElectricalKernel {
-  const sharedKernel = createSimulationKernel(definitions, { domainAdapter: adapter });
+  const sharedKernel = createSimulationKernel(definitions, {
+    domainAdapter: mvp02ElectricalDomainAdapter,
+  });
   return {
     sharedKernel,
     getState: () => project(sharedKernel.getState()),
-    dispatch: (command) => sharedKernel.dispatch(mapCommand(command)),
+    dispatch: (command) => sharedKernel.dispatch(mapMvp02ElectricalCommand(command)),
     createSnapshot: () => sharedKernel.createSnapshot(),
     restoreSnapshot: (snapshot, commandId, correlationId) =>
       sharedKernel.restoreSnapshot(snapshot, commandId, correlationId),

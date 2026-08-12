@@ -176,6 +176,12 @@ export interface Mvp02MechanicalControlState {
     >
   >;
   readonly coolingDemandKw: number;
+  /**
+   * Immutable electrical-service contract supplied by the 0.2E facility
+   * integration adapter. It represents upstream eligibility, not a local
+   * mechanical equipment failure or trip.
+   */
+  readonly powerAvailability: Readonly<Record<'A' | 'B', boolean>>;
   readonly chwsF: number;
   readonly outdoorAirF: number;
   readonly effectiveOutdoorAirF: number;
@@ -531,6 +537,7 @@ function initialState(): Mvp02MechanicalControlState {
       oadb: initialSensor(e.chiller2ReferenceOutdoorAirF),
     },
     coolingDemandKw: e.designCoolingLoadKw,
+    powerAvailability: { A: true, B: true },
     chwsF: e.chilledWaterSupplySetpointF,
     outdoorAirF: e.chiller2ReferenceOutdoorAirF,
     effectiveOutdoorAirF: e.chiller2ReferenceOutdoorAirF,
@@ -799,7 +806,7 @@ function targetPumpFlow(state: Mvp02MechanicalControlState): number {
   ).length;
   return activeChillers >= 2 || activePumps >= 2
     ? e.twoChillerBypassTargetGpm
-    : activeChillers === 1
+    : activeChillers === 1 || activePumps === 1
       ? e.singleChillerBypassTargetGpm
       : 0;
 }
@@ -858,6 +865,131 @@ function updatePump(
     flowProofMs,
     lowFlowMs,
   };
+}
+
+/**
+ * Applies the immutable upstream electrical-service contract after local
+ * mechanical derivation.  Losing a train makes its assets ineligible; it is
+ * deliberately not represented as a local failed-start, trip, or failure
+ * injection.  Restoring a train restores eligibility without stealing the
+ * current recovery lead back from the healthy train.
+ */
+function applyElectricalEligibility(
+  state: Mvp02MechanicalControlState,
+  now: number,
+): Mvp02MechanicalControlState {
+  const unavailablePump = (pump: PumpRuntime): PumpRuntime => ({
+    ...pump,
+    state: 'UNAVAILABLE',
+    commandedRunning: false,
+    physicalRunning: false,
+    indicatedRunning: false,
+    controllerObservedRunning: false,
+    speedPercent: 0,
+    flowGpm: 0,
+    flowProven: false,
+    flowProofMs: 0,
+    lowFlowMs: 0,
+    startedAtMs: undefined,
+  });
+  const unavailableChiller = (chiller: ChillerRuntime): ChillerRuntime => ({
+    ...chiller,
+    state: 'UNAVAILABLE',
+    capacityKw: 0,
+    loadKw: 0,
+    flowProven: false,
+    startedAtMs: undefined,
+  });
+  const unavailableCrah = (crah: CrahRuntime): CrahRuntime => ({
+    ...crah,
+    state: 'STOPPED',
+    fanSpeedPercent: 0,
+    commandedAirflowCfm: 0,
+    actualAirflowCfm: 0,
+    airflowProven: false,
+    airflowProofMs: 0,
+    branchFlowGpm: 0,
+    coolingCapable: false,
+    deliveredCoolingKw: 0,
+    startedAtMs: undefined,
+  });
+  const restorePump = (pump: PumpRuntime): PumpRuntime =>
+    pump.state === 'UNAVAILABLE' ? initialPump('STOPPED') : pump;
+  const restoreChiller = (chiller: ChillerRuntime): ChillerRuntime =>
+    chiller.state === 'UNAVAILABLE'
+      ? { ...chiller, state: 'DISABLED', capacityKw: 650, loadKw: 0, flowProven: false }
+      : chiller;
+  const restoreCrah = (crah: CrahRuntime): CrahRuntime =>
+    crah.state === 'STOPPED' && crah.actualAirflowCfm === 0
+      ? { ...crah, state: 'STARTING', startedAtMs: now }
+      : crah;
+
+  const pumps = { ...state.pumps };
+  const chillers = { ...state.chillers };
+  const crahs = { ...state.crahs };
+  let condenser = state.condenser;
+  let controller = state.controller;
+
+  if (!state.powerAvailability.A) {
+    pumps['CHWP-1'] = unavailablePump(pumps['CHWP-1']);
+    chillers['CHILLER-1'] = unavailableChiller(chillers['CHILLER-1']);
+    crahs['CRAH-1'] = unavailableCrah(crahs['CRAH-1']);
+    condenser = {
+      ...condenser,
+      cwpState: 'UNAVAILABLE',
+      flowGpm: 0,
+      flowProvenMs: 0,
+      ctFanAvailable: false,
+    };
+  } else {
+    pumps['CHWP-1'] = restorePump(pumps['CHWP-1']);
+    chillers['CHILLER-1'] = restoreChiller(chillers['CHILLER-1']);
+    crahs['CRAH-1'] = restoreCrah(crahs['CRAH-1']);
+    if (condenser.cwpState === 'UNAVAILABLE') {
+      condenser = { ...condenser, cwpState: 'RUNNING', ctFanAvailable: true };
+    }
+  }
+
+  if (!state.powerAvailability.B) {
+    pumps['CHWP-2'] = unavailablePump(pumps['CHWP-2']);
+    chillers['CHILLER-2'] = unavailableChiller(chillers['CHILLER-2']);
+    crahs['CRAH-2'] = unavailableCrah(crahs['CRAH-2']);
+  } else {
+    pumps['CHWP-2'] = restorePump(pumps['CHWP-2']);
+    chillers['CHILLER-2'] = restoreChiller(chillers['CHILLER-2']);
+    crahs['CRAH-2'] = restoreCrah(crahs['CRAH-2']);
+  }
+
+  if (
+    state.powerAvailability.B &&
+    !state.powerAvailability.A &&
+    pumps['CHWP-2'].state === 'STOPPED'
+  ) {
+    pumps['CHWP-2'] = {
+      ...pumps['CHWP-2'],
+      state: 'STARTING',
+      speedPercent: c.pumpStartupSpeedPercent,
+      startedAtMs: now,
+    };
+    controller = { ...controller, state: 'RECOVERING_FLOW', leadPumpId: 'CHWP-2' };
+  }
+  if (
+    state.powerAvailability.A &&
+    state.powerAvailability.B &&
+    pumps['CHWP-1'].state === 'STOPPED' &&
+    chillers['CHILLER-1'].state === 'DISABLED' &&
+    controller.leadChillerId === 'CHILLER-1'
+  ) {
+    pumps['CHWP-1'] = {
+      ...pumps['CHWP-1'],
+      state: 'STARTING',
+      speedPercent: c.pumpStartupSpeedPercent,
+      startedAtMs: now,
+    };
+    controller = { ...controller, state: 'RECOVERING_FLOW', leadPumpId: 'CHWP-1' };
+  }
+
+  return { ...state, pumps, chillers, crahs, condenser, controller };
 }
 
 function derive(
@@ -1023,9 +1155,12 @@ function derive(
   const evaporatorLowFlowMs =
     ch1.state === 'RUNNING' && !evapProof ? ch1.evaporatorLowFlowMs + deltaMs : 0;
   const condenserProof = condenserFlowGpm >= c.condenserFlowProofGpm && condenserQuality === 'GOOD';
-  const condenserLowFlowMs = !condenserProof ? ch1.condenserLowFlowMs + deltaMs : 0;
-  const highCondenserMs = ecwtF > 100 ? ch1.highCondenserMs + deltaMs : 0;
-  const condenserWarningMs = ecwtF > 90 ? ch1.condenserWarningMs + deltaMs : 0;
+  const condenserLowFlowMs =
+    state.powerAvailability.A && !condenserProof ? ch1.condenserLowFlowMs + deltaMs : 0;
+  const highCondenserMs =
+    state.powerAvailability.A && ecwtF > 100 ? ch1.highCondenserMs + deltaMs : 0;
+  const condenserWarningMs =
+    state.powerAvailability.A && ecwtF > 90 ? ch1.condenserWarningMs + deltaMs : 0;
   const ch1Trip =
     active(runtime, 'chiller:CHILLER-1:internal-trip') ||
     evaporatorLowFlowMs >= c.chillerLowFlowTripMs ||
@@ -1111,7 +1246,11 @@ function derive(
         highAmbientMs,
         flowProven: evapProof,
       };
-  if (chillers['CHILLER-1'].state === 'TRIPPED' && chillers['CHILLER-2'].state === 'DISABLED') {
+  if (
+    state.powerAvailability.B &&
+    ['TRIPPED', 'UNAVAILABLE'].includes(chillers['CHILLER-1'].state) &&
+    chillers['CHILLER-2'].state === 'DISABLED'
+  ) {
     if (pumps['CHWP-2'].state === 'STOPPED')
       pumps['CHWP-2'] = {
         ...pumps['CHWP-2'],
@@ -1119,7 +1258,12 @@ function derive(
         speedPercent: c.pumpStartupSpeedPercent,
         startedAtMs: runtime.clock.currentTimeMs,
       };
-    if (pumps['CHWP-2'].flowProven && totalFlow >= e.twoChillerMinimumAggregateFlowGpm)
+    if (
+      pumps['CHWP-2'].flowProven &&
+      (chillers['CHILLER-1'].state === 'RUNNING'
+        ? totalFlow >= e.twoChillerMinimumAggregateFlowGpm
+        : totalFlow >= e.chillerMinimumEvaporatorFlowGpm)
+    )
       chillers['CHILLER-2'] = {
         ...chillers['CHILLER-2'],
         state: 'STARTING',
@@ -1161,6 +1305,19 @@ function derive(
       };
     }
   }
+  if (
+    state.powerAvailability.A &&
+    controller.state === 'RECOVERING_FLOW' &&
+    controller.leadChillerId === 'CHILLER-1' &&
+    chillers['CHILLER-1'].state === 'DISABLED' &&
+    pumps['CHWP-1'].flowProven
+  ) {
+    chillers['CHILLER-1'] = {
+      ...chillers['CHILLER-1'],
+      state: 'STARTING',
+      startedAtMs: runtime.clock.currentTimeMs,
+    };
+  }
   for (const id of chillerIds) {
     const chiller = chillers[id];
     if (chiller.state !== 'RUNNING') continue;
@@ -1195,7 +1352,12 @@ function derive(
         speedPercent: c.pumpStartupSpeedPercent,
         startedAtMs: runtime.clock.currentTimeMs,
       };
-    if (pumps['CHWP-2'].flowProven && totalFlow >= e.twoChillerMinimumAggregateFlowGpm)
+    if (
+      pumps['CHWP-2'].flowProven &&
+      (chillers['CHILLER-1'].state === 'RUNNING'
+        ? totalFlow >= e.twoChillerMinimumAggregateFlowGpm
+        : totalFlow >= e.chillerMinimumEvaporatorFlowGpm)
+    )
       chillers['CHILLER-2'] = {
         ...chillers['CHILLER-2'],
         state: 'STARTING',
@@ -1261,7 +1423,11 @@ function derive(
     (state.crahs[id].state === 'RUNNING' || state.crahs[id].state === 'AIRFLOW_FAILED') &&
     state.crahs[id].airflowProofLossMs + deltaMs >= c.crahAirflowProofMs;
   const takeover =
-    crah1Failed || crah2Failed || crahProofFailed('CRAH-1') || crahProofFailed('CRAH-2');
+    (!state.powerAvailability.A && state.powerAvailability.B) ||
+    crah1Failed ||
+    crah2Failed ||
+    crahProofFailed('CRAH-1') ||
+    crahProofFailed('CRAH-2');
   for (const id of crahIds) {
     const previousCrah = state.crahs[id];
     const proofSensorValid = proofSensorValidFor(id);
@@ -1379,22 +1545,25 @@ function derive(
     consequentialAlarmIds,
     suppressedFromPrimaryPresentation: consequentialAlarmIds,
   };
-  return {
-    ...state,
-    controller,
-    pumps,
-    chillers,
-    condenser,
-    bypass: { commandedPositionPercent: bypassPosition, physicalPositionPercent: bypassPosition },
-    crahs,
-    instruments,
-    isolationValves,
-    sensorValues,
-    effectiveOutdoorAirF,
-    alarmPresentation,
-    alarmCorrelations: buildAlarmCorrelations(runtime),
-    ...(firstOut === undefined ? {} : { firstOut }),
-  };
+  return applyElectricalEligibility(
+    {
+      ...state,
+      controller,
+      pumps,
+      chillers,
+      condenser,
+      bypass: { commandedPositionPercent: bypassPosition, physicalPositionPercent: bypassPosition },
+      crahs,
+      instruments,
+      isolationValves,
+      sensorValues,
+      effectiveOutdoorAirF,
+      alarmPresentation,
+      alarmCorrelations: buildAlarmCorrelations(runtime),
+      ...(firstOut === undefined ? {} : { firstOut }),
+    },
+    runtime.clock.currentTimeMs,
+  );
 }
 
 function derivedActions(
@@ -1778,7 +1947,7 @@ function handle(command: DomainCommand, runtime: RuntimeState): readonly DomainA
   return [];
 }
 
-function adapter(): DomainAdapter {
+export function createMvp02MechanicalDomainAdapter(): DomainAdapter {
   return {
     id: domainId,
     initialState: initialState() as unknown as JsonValue,
@@ -1837,27 +2006,38 @@ function adapter(): DomainAdapter {
   };
 }
 
+export const mvp02MechanicalAlarmIds = [
+  'mechanical-pump-trip',
+  'mechanical-chiller-trip',
+  'mechanical-condenser-warning',
+  'mechanical-ambient-warning',
+  'mechanical-crah-airflow',
+  'mechanical-cooling-limited',
+  'mechanical-valve-disagreement',
+  'mechanical-isolation-valve-disagreement',
+  'mechanical-basin-low',
+  'mechanical-basin-low-low',
+  'mechanical-instrument',
+] as const;
+
 const definitions: SimulationDefinitions = {
   id: 'embra-mvp-0.2-mechanical-controls',
   equipment: [],
   failures: mvp02MechanicalFailureIds.map((id) => ({ id, clearable: true })),
-  alarms: [
-    { id: 'mechanical-pump-trip', severity: 'alarm' },
-    { id: 'mechanical-chiller-trip', severity: 'alarm' },
-    { id: 'mechanical-condenser-warning', severity: 'warning' },
-    { id: 'mechanical-ambient-warning', severity: 'warning' },
-    { id: 'mechanical-crah-airflow', severity: 'alarm' },
-    { id: 'mechanical-cooling-limited', severity: 'warning' },
-    { id: 'mechanical-valve-disagreement', severity: 'warning' },
-    { id: 'mechanical-isolation-valve-disagreement', severity: 'warning' },
-    { id: 'mechanical-basin-low', severity: 'warning' },
-    { id: 'mechanical-basin-low-low', severity: 'alarm' },
-    { id: 'mechanical-instrument', severity: 'warning' },
-  ],
+  alarms: mvp02MechanicalAlarmIds.map((id) => ({
+    id,
+    severity:
+      id === 'mechanical-pump-trip' ||
+      id === 'mechanical-chiller-trip' ||
+      id === 'mechanical-crah-airflow' ||
+      id === 'mechanical-basin-low-low'
+        ? 'alarm'
+        : 'warning',
+  })),
   maxStabilizationIterations: 16,
 };
 
-function normalize(command: Mvp02MechanicalCommand): SimulationCommand {
+export function mapMvp02MechanicalCommand(command: Mvp02MechanicalCommand): SimulationCommand {
   if (command.type !== 'mvp02.mechanical.command') return command;
   return {
     id: command.id,
@@ -1873,7 +2053,9 @@ function normalize(command: Mvp02MechanicalCommand): SimulationCommand {
 }
 
 export function createMvp02MechanicalKernel(): Mvp02MechanicalKernel {
-  const sharedKernel = createSimulationKernel(definitions, { domainAdapter: adapter() });
+  const sharedKernel = createSimulationKernel(definitions, {
+    domainAdapter: createMvp02MechanicalDomainAdapter(),
+  });
   return {
     sharedKernel,
     getState: () => ({
@@ -1883,7 +2065,7 @@ export function createMvp02MechanicalKernel(): Mvp02MechanicalKernel {
       failures: sharedKernel.getState().failures,
       events: sharedKernel.getState().events,
     }),
-    dispatch: (command) => sharedKernel.dispatch(normalize(command)),
+    dispatch: (command) => sharedKernel.dispatch(mapMvp02MechanicalCommand(command)),
     createSnapshot: () => sharedKernel.createSnapshot(),
     restoreSnapshot: (snapshot, commandId, correlationId) =>
       sharedKernel.restoreSnapshot(snapshot, commandId, correlationId),
