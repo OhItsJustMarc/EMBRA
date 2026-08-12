@@ -1,87 +1,111 @@
-# Current Task — MVP 0.2E: Cross-Domain Integration
+# Current Task — MVP 0.2F: HMI / Alarms / Regression / Release
 
 ## Objective
 
-Integrate the completed MVP 0.2 electrical and mechanical runtimes into one deterministic facility model using the shared simulation kernel. Preserve the existing electrical and mechanical domain models; do not redesign them.
+Expose the accepted MVP 0.2A–0.2E fixed reference-facility behavior through the offline EMBRA HMI. Complete end-to-end alarm, event, failure, responsive, offline, browser, portable, and manual-acceptance regression work, then prepare an MVP 0.2 release candidate.
+
+MVP 0.2F consumes the existing authoritative shared-kernel projections. React remains a presentation and typed-command layer; it must not recreate or mutate simulation logic.
 
 ## Read before changing anything
 
-Read AGENTS.md, this task file, HANDOFF_STATE.md, every file under project-input/mvp-0.2/, the 0.2A–0.2D completion documents, and relevant shared-kernel/electrical/mechanical source and tests. Inspect the real definitions and tests before editing. The frozen MVP 0.2 specification remains authoritative.
+Read `AGENTS.md`, this task, `HANDOFF_STATE.md`, every file under `project-input/mvp-0.2/`, and these completion documents:
 
-Use npm.cmd for Windows npm commands. Preserve browser-only offline operation, the React/domain boundary, typed commands, immutable events, simulation-time authority, deterministic snapshot/replay/checksum, stabilization, and oscillation protection.
+- `docs/MVP_0_2A_ELECTRICAL_ARCHITECTURE.md`
+- `docs/MVP_0_2B_ELECTRICAL_CONTROLS.md`
+- `docs/MVP_0_2C_MECHANICAL_ARCHITECTURE.md`
+- `docs/MVP_0_2D_MECHANICAL_CONTROLS.md`
+- `docs/MVP_0_2E_CROSS_DOMAIN_INTEGRATION.md`
 
-## Cross-domain boundary
+Inspect the actual shared-kernel, electrical, mechanical, integration, app, packaging, and test code. The frozen MVP 0.2 specification is authoritative. Use `npm.cmd` for Windows npm commands.
 
-Electrical state provides immutable power-availability and capacity projections to mechanical. Mechanical reports immutable electrical-demand projections upstream. Actual delivered IT power determines cooling demand.
+## Non-negotiable boundaries
 
-Neither domain may directly mutate the other. Do not create hidden event handlers that change another domain's runtime. Use typed integration contracts and shared-kernel projections only.
+- Preserve browser-only offline operation: no required cloud, backend, CDN, remote font, telemetry, or account.
+- Preserve the shared React-free kernel as the authority for time, commands, events, failures, alarms, timers, stabilization, reset, replay, and checksums.
+- UI code renders immutable projections and dispatches typed commands only. It must not duplicate electrical, mechanical, facility, or alarm calculations.
+- Preserve commanded, physical, indicated, and controller-observed distinctions; trip, lockout, interlock, failure, alarm, acknowledgement, reset, and clear-failure semantics remain distinct.
+- Preserve fixed diagrams and the frozen built-in reference facility. Do not add a topology editor or custom facility authoring.
+- Do not implement MVP 0.3 or later work.
 
 ## In scope
 
-- Electrical availability/capacity feeding mechanical equipment eligibility, including A/B mechanical power dependencies.
-- Mechanical operating kW demand feeding electrical train, LV-bus, transformer, and generator loading without double counting.
-- Required IT load, delivered IT power, unserved IT load, and cooling demand derived from delivered—not required—IT power.
-- Facility service projection: IT power, cooling, electrical train/source posture, mechanical train state, availability, redundancy, and facility NORMAL, DEGRADED, CRITICAL, or FAILED classification.
-- Canonical integrated reset/snapshot/replay/checksum covering both domains, shared scheduler, controllers, environmental inputs, failures, alarms, correlations, and facility projection.
-- Cross-domain correlation continuity: directly caused consequences retain the root correlation; independent failures retain independent roots.
-- Frozen zero-time stabilization order:
+### Electrical Studio
 
-  1. commands, scheduled events, and failure changes
-  2. electrical source and topology resolution
-  3. UPS, STS, IT distribution, and load sharing
-  4. mechanical electrical-power availability
-  5. local mechanical runtime
-  6. plant automation
-  7. hydraulics and cooling capacity
-  8. mechanical electrical demand
-  9. electrical capacity/loading re-evaluation
-  10. facility service projection
-  11. alarms, events, and scenario milestones
+Render the expanded fixed electrical reference facility from authoritative 0.2 projections:
 
-Repeat zero-time stabilization to a fixed point; timers must not advance during it.
+- 13.2 kV public utility service, Utility Feeds A/B, MV Buses A/B, and normally-open MV tie;
+- Generators A/B, Transformers A/B, LV Buses A/B, and mechanical switchboard connection points;
+- UPS-A/B architecture and output switchboards;
+- PDU-A/B, busway, RPP, rack distribution, dual-cord load, STS-1, PDU-S, and RPP-S.
 
-## Frozen engineering rules
+Show real runtime state, availability, load, capacity, commands, interlocks, trips, lockouts, instrumentation quality, and relevant equipment state distinctions without duplicating solver logic in the UI.
 
-- Normal IT requirement is 600 kW, with 350/250 kW A/B normal electrical split.
-- If delivered IT power is 400 kW, unserved IT is 200 kW and cooling demand is 400 kW—not 600 kW.
-- Mechanical demand uses frozen 0.2 values and variable-speed deterministic models. Do not double-count Chiller 2 integral condenser-fan load.
-- Facility NORMAL requires required IT power, cooling, and redundancy. DEGRADED meets required IT/cooling but has degraded source posture or redundancy. CRITICAL has unmet IT power or cooling. FAILED has critical IT power unavailable.
-- A/B restoration remains independent and must not be artificially synchronized. Restored preferred equipment becomes eligible/redundant but does not automatically steal lead back.
+### Mechanical Studio
 
-## Required headless integration tests
+Render the accepted common chilled-water facility, preserving the common-loop topology rather than implying dedicated pump-to-chiller pairs:
 
-Add deterministic, React-free tests for:
+- CHWP-1/2, Chiller-1/2, common CHWS/CHWR, minimum-flow bypass, CRAH-1/2, PICVs, and isolation valves;
+- CHW instrumentation, condenser loop, CWP-1, CT-1, Chiller-2 circuits/fan groups, and mechanical A/B electrical dependencies.
 
-- electrical-to-mechanical power dependencies;
-- mechanical-to-electrical demand feedback and no double counting;
-- delivered IT power to cooling-demand derivation;
-- stabilization ordering and no hidden direct cross-domain mutation;
-- A/B independence and asymmetric generator restoration;
-- facility NORMAL/DEGRADED/CRITICAL/FAILED classification;
-- cross-domain first-out/correlation and independent compound failures;
-- canonical reset, snapshot/replay/checksum;
-- all MVP 0.2A–0.2D and MVP 0.1 regressions;
-- headless operation without React.
+Expose useful operator-facing equipment state, electrical eligibility, mode, load/capacity, permissives/interlocks, instrumentation quality, active failures, and alarms.
 
-Cover at least these frozen failure paths:
+### Facility, alarms, events, and failure interaction
 
-1. full public utility loss through UPS ride-through, independent generator restoration, mechanical recovery, 600 kW cooling, and stable emergency operation;
-2. Train A loss with IT redistribution and B-side mechanical takeover where capacity permits;
-3. Generator A failure after source loss, including A UPS battery and B recovery;
-4. CWP-1 failure leading to Chiller-1 protection and Chiller-2 recovery;
-5. CRAH-1 loss with CRAH-2 takeover and no unnecessary refrigeration stage;
-6. Train A unavailable plus high OADB producing capacity insufficiency and CRITICAL;
-7. UPS-A output loss with dual-cord redistribution and STS A-to-B transfer;
-8. independent compound failures with distinct correlations;
-9. canonical facility reset;
-10. deterministic integrated replay/checksum.
+Surface the existing integrated facility projection:
+
+- required, delivered, and unserved IT kW;
+- required and delivered cooling kW;
+- electrical/cooling redundancy, source posture, Train A/B availability, and NORMAL/DEGRADED/CRITICAL/FAILED facility status.
+
+Surface the shared alarm/event model with severity, acknowledgement, recovery class, first-out, correlation, causal/consequential context where useful, and trip/lockout distinction. ACK must dispatch to the shared runtime and must not locally clear equipment or alarms.
+
+Expose appropriate learner-facing initiating-cause failures only. Failure injection must use typed shared-kernel actions; derived consequences are not new learner injection choices.
+
+### Faceplates and controls
+
+Provide focused equipment inspection for relevant 0.2 assets. Where applicable display commanded, physical, indicated, controller-observed, trip, lockout, permissive/interlock, electrical availability, load/capacity, operating mode, instrumentation quality, and active alarm/failure state.
+
+Preserve the existing simulation controls. Run, pause, step, reset, and speed controls must remain shared-kernel command paths and usable at supported breakpoints.
+
+### Responsive, offline, and release preparation
+
+Preserve established desktop/tablet behavior and verify at minimum:
+
+- Windows desktop at 1920×1080;
+- Android-tablet target around 1920×1200;
+- larger desktop/4K layouts required by the existing project tests.
+
+Confirm production build, preview/portable behavior where required, offline reload, locally bundled assets, and no required external runtime requests.
+
+Prepare release-candidate materials, release notes, portable-package evidence, and a clear manual operator acceptance checklist. The checklist must cover normal operation, complete utility loss, asymmetric A/B recovery, Train A loss, Generator-A failure, UPS-A output loss, STS transfer, CHWP/CWP/chiller/CRAH failures, high ambient, alarm acknowledgement, trip/reset, clear-failure versus reset, facility status, reset/replay, desktop/tablet, and offline/portable operation.
+
+## Required regression coverage
+
+Add or update automated coverage for:
+
+- 0.2A electrical topology, 0.2B electrical controls, 0.2C mechanical topology, 0.2D mechanical controls, and 0.2E cross-domain integration;
+- shared kernel, alarms, events, failure injection, reset, replay, and checksum behavior;
+- expanded Electrical and Mechanical Studio projections, commands, faceplates, alarms/events, facility status, and failure controls;
+- responsive desktop/tablet presentation and accessibility;
+- offline reload, local assets, production preview, and portable packaging required by repository governance.
+
+Run applicable verification with `npm.cmd`, fix task-caused failures, and do not claim a pass unless it actually ran.
+
+## Release boundary
+
+MVP 0.2F may prepare a release candidate, portable package, release notes, regression evidence, and manual UAT checklist. Do **not** create `v0.2.0`, call MVP 0.2 released, or publish a release until automated gates and user acceptance are complete.
 
 ## Out of scope
 
-Do not implement MVP 0.2F HMI/faceplate/alarm UI work, release artifacts or v0.2.0, scenario-library work, procedures, assessment, Data Hall thermal models, topology editing/custom facilities, cloud/backend, multiplayer, detailed power-flow, motor-start transient studies, or later roadmap work.
+Do not implement:
 
-## Verification and completion
+- MVP 0.3 Scenario Library;
+- procedures, guided operations, scoring, assessment, learner performance, or instructor tools;
+- Data Hall or rack thermal modelling;
+- topology editing, custom facility authoring, import/export/share of facilities;
+- cloud, backend, multiplayer, or post-1.0 functionality;
+- detailed power-flow, short-circuit, coordination, arc-flash, motor-start transient, full hydraulic, CFD, refrigerant, or certification modelling.
 
-Before implementation, provide a concise plan covering requirements, current shared-kernel/electrical/mechanical boundaries, proposed integration structure, contract and stabilization design, tests, risks, and explicit confirmation that 0.2F and later work will not be implemented.
+## Completion report
 
-Run all applicable checks using npm.cmd, fix task-caused failures, and report requirements, files, dependencies, tests, actual results, limitations, and the next approved task.
+Report requirements addressed, files, dependencies, tests, commands actually run, actual results, responsive/offline/manual acceptance evidence, release-candidate artifacts, limitations, and the next approved task. Do not transition beyond MVP 0.2F without explicit acceptance.
