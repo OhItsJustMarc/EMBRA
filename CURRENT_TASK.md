@@ -1,116 +1,146 @@
-# Current Task — MVP 0.2C: Mechanical Architecture Expansion
+# Current Task — MVP 0.2D: Mechanical Controls / Instrumentation / Failures
 
 ## Objective
 
-Expand the headless fixed mechanical facility definition and static topology/dependency model from
-the MVP 0.1 single-loop model to the frozen MVP 0.2 common-loop A/B reference-facility
-architecture. This is an architecture-only phase: controls, automation, protection, failures,
-alarms, and HMI work remain deferred to later approved gates.
+Add deterministic mechanical runtime controls, permissives, interlocks, protection, alarms,
+instrumentation quality, failure injection, lead/lag automation, and recovery behavior on top of
+the fixed MVP 0.2C mechanical topology. Do not redesign the MVP 0.2C architecture.
 
 ## Read before changing anything
 
 Read `AGENTS.md`, this task file, `HANDOFF_STATE.md`,
-`CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`, every file under `project-input/mvp-0.2/`, and the
-relevant existing mechanical source and tests. Inspect existing definitions before changing them;
-do not use historical MVP 0.1 documentation as the authority for the expanded facility.
+`CODEX_MVP_0_1_IMPLEMENTATION_GUIDE.md`, every file under `project-input/mvp-0.2/`,
+`docs/MVP_0_2C_MECHANICAL_ARCHITECTURE.md`, relevant shared-kernel source/tests, and the existing
+MVP 0.2A/0.2B/0.2C definitions and tests. Inspect source and tests before changing them; the
+frozen specification in `project-input/mvp-0.2/` is authoritative.
 
 Use `npm.cmd` for all Windows npm commands. Preserve the browser-only/offline runtime, the Phase
-2 headless shared kernel, typed commands, immutable events, simulation-time authority,
-deterministic snapshot/replay/checksum behavior, and the React/domain boundary.
+2 shared headless kernel, typed commands and immutable events, simulation-time authority,
+deterministic snapshot/replay/checksum behavior, and the React/domain boundary. React must
+dispatch commands and render immutable projections; it must never directly mutate the mechanical
+runtime.
+
+## Runtime boundary
+
+The shared kernel remains the sole orchestration runtime for clock, scheduler, command dispatch,
+events, rules, failures, alarms, snapshots, reset, replay, checksum, stabilization, and
+oscillation protection. The MVP 0.2C definition is the sole authority for fixed mechanical
+topology and engineering values. MVP 0.2D may add a mechanical domain adapter, definitions,
+reducers, controllers, rules, and presentation adapters, but it must not create a second
+mechanical kernel, scheduler, or clock.
 
 ## In scope
 
-Implement a fixed, headless mechanical definition and static topology/dependency model for the
-frozen MVP 0.2 facility.
+### CHW Plant Controller and CHWPs
 
-### Electrical connection points
+- CHW Plant Controller runtime.
+- `CHWP-1` / `CHWP-2` start/stop state machines, VFD speed control, remote-DP control,
+  minimum-flow protection, minimum-flow-bypass control, flow proof, low-flow trip timing, and
+  pump failover.
+- One-chiller and two-chiller flow rules.
+- Normal lead posture: `CHWP-1` lead, `CHWP-2` standby; failure changes lead and restoration
+  restores redundancy without immediate automatic failback.
 
-- `LV-BUS-A` → `MECH-SWBD-A`.
-- `LV-BUS-B` → `MECH-SWBD-B`.
-- No mechanical switchboard tie.
+### Chillers
 
-### Train A
+- Chiller start permissives, start/shutdown/post-flow behavior, staging/destaging, and lead/lag
+  selection.
+- Chiller-1 evaporator-flow permissives/protection, `CWP-1` sequencing, condenser-flow proof,
+  `CT-1`/basin dependencies, condenser-water temperature behavior, derating/protection, and
+  latched trips/manual reset.
+- Chiller-2 Circuit 2A/2B control, circuit/fan-group failure behavior, ambient capacity derating,
+  high-ambient warning/protection, and latched trips/manual reset where frozen.
+- Normal lead posture: Chiller-1 lead, Chiller-2 standby; failure changes lead and restoration
+  restores redundancy without immediate automatic failback.
 
-- `MECH-SWBD-A`, Chiller-1 electrical connection, `MCC-A`, `CHWP-1`, `CWP-1`, `CT-1` fan,
-  `CRAH-PANEL-A`, `CRAH-1`, and Mechanical Controls-A.
+### CRAHs
 
-### Train B
+- CRAH fan start/run states, airflow proof, fan-speed control, PICV control, supply-air control,
+  cooling-capable versus airflow-available distinction, CRAH takeover, and cooling-limited
+  behavior.
+- Both CRAHs are active in the normal posture. A surviving CRAH takes load when the other fails;
+  do not stage another chiller solely because one CRAH failed.
 
-- `MECH-SWBD-B`, Chiller-2 electrical connection, `MCC-B`, `CHWP-2`, `CRAH-PANEL-B`, `CRAH-2`,
-  and Mechanical Controls-B.
+### Instrumentation, alarms, and failures
 
-### Common chilled-water architecture
+- Deterministic sensor quality: `GOOD`, `FAILED`, `STALE`, `FORCED`, and `SUSPECT`.
+- Critical-proof versus supervisory sensor behavior and deterministic disagreement handling; no
+  random normal measurement noise.
+- Mechanical alarm classes/recovery, first-out root cause, correlation, consequential-alarm
+  rationalization, acknowledgement, structured command rejection, typed initiating-cause failure
+  injection, and simultaneous independent failures.
+- Clearing an injected failure does not reset a latched trip. Acknowledgement is distinct from
+  reset and from clearing a failure.
 
-- Common CHWR, parallel `CHWP-1`/`CHWP-2`, common pump discharge, parallel Chiller-1/Chiller-2
-  evaporator paths, common CHWS, parallel CRAH-1/CRAH-2 branches, and common CHWR return.
-- Physical/static definitions for chiller evaporator isolation valves; Chiller-1 condenser-water
-  isolation/path assets; CRAH isolation valves; CRAH two-way PICVs; and the normally closed
-  CHWS-to-CHWR minimum-flow bypass.
-- CHWS/CHWR temperature sensing, system-flow and remote-DP measurement, chiller evaporator-flow
-  measurements, and CRAH branch-flow measurements.
-- CHW Plant Controller definition/interface and VFD-equipped pump/fan architecture only.
-- Chiller-1 condenser loop: `CT-1 basin → CWP-1 → Chiller-1 condenser → CT-1 → basin`.
-- Chiller-2 air-cooled two-circuit and condenser-fan-group physical architecture.
+### Reset and replay
 
-Use all frozen IDs, ratings, and engineering values from `project-input/mvp-0.2/`. Establish one
-authoritative executable mechanical engineering-definition source and derive solvers/tests from it
-to avoid duplicate ratings, topology IDs, or constants.
+- Canonical mechanical runtime reset, deterministic replay, stable checksum, and shared-kernel
+  oscillation reporting.
 
-## Static model requirements
+## Locked automation rules
 
-The React-free headless model must represent and prove:
+### Normal posture
 
-- `CHWP-1` and `CHWP-2` are common-loop pumps rather than dedicated chiller pumps.
-- Either CHWP can hydraulically support either chiller when its static path permits it.
-- Chiller-1 and Chiller-2 are parallel evaporator paths, and CRAH-1/CRAH-2 are parallel load
-  branches.
-- Chiller-1 has a separate condenser-water heat-rejection path; Chiller-2 has the defined
-  air-cooled heat-rejection architecture.
-- Train A/B electrical dependencies are assigned correctly and no hidden ATS or mechanical
-  switchboard tie exists.
-- Common-loop connectivity and repeated solves are deterministic.
-- Frozen design ratings are represented without an additive “sum every cooling device” capacity
-  model; static capacity/path projection respects valid operating paths and bottlenecks.
+- `CHWP-1` lead; `CHWP-2` standby.
+- Chiller-1 lead; Chiller-2 standby.
+- Both CRAHs active and load-sharing.
+
+### Flow rules
+
+- One enabled chiller requires one CHWP, 210 GPM absolute minimum, and a 225 GPM control target.
+- Two enabled chillers require both CHWPs, 420 GPM aggregate minimum, and a 450 GPM control
+  target.
+- A healthy chiller must be preserved when lag-pump failover restores required flow.
+
+### Staging and destaging
+
+- Stage the lag chiller immediately when the active chiller is unavailable/tripped.
+- Stage after 10 seconds when available capacity is below demand or CHWS exceeds 47°F.
+- Destage only when one chiller can carry load with at least 25 kW margin, CHWS is at or below
+  46°F, and the condition has been stable for 120 seconds.
+- Apply the frozen 30-second post-flow behavior before isolation/pump destage.
+
+### Restoration and protection
+
+- Local equipment protection overrides plant automation.
+- Frozen protection/internal trips latch and require manual reset.
+- Restoration restores redundancy but does not automatically fail back to the original lead.
 
 ## Out of scope
 
-Do **not** implement MVP 0.2D controls, including pump start/stop or failover automation, CHW DP
-or minimum-flow-bypass control, flow-proof timers, chiller enable/start/staging/destaging,
-Chiller-1 condenser-water protection, CT control/derating, Chiller-2 ambient derating/staging,
-CRAH fan/valve control or takeover, sensor failures, alarms/trips/interlocks, lead/lag automation,
-no-auto-failback runtime behavior, or mechanical failure injection.
+Do **not** implement MVP 0.2E electrical/mechanical demand coupling, facility-wide service
+projection, expanded integrated scenarios, cross-domain stabilization ordering beyond required
+seams, MVP 0.2F HMI/release work, release packaging, Data Hall thermal modeling, scenario
+library, procedures, scoring/assessment, topology editing/custom facilities, cloud, or
+multiplayer functionality.
 
-Also do **not** implement MVP 0.2E cross-domain integration, mechanical electrical-demand
-feedback, facility-service projection, expanded scenarios, MVP 0.2F HMI/release work, Data Hall
-thermal modeling, a scenario library, topology editing/custom facility authoring, procedures,
-assessment, cloud, or multiplayer functionality.
+## Required deterministic headless tests
 
-Where a minimum static invariant prevents an impossible graph, add only that invariant. Do not
-pull 0.2D runtime behavior forward.
+Add React-free tests covering at minimum:
 
-## Required tests
-
-Add deterministic React-free tests proving at minimum:
-
-- Complete mechanical topology initializes with unique, stable asset IDs.
-- Correct Train A/B electrical assignments and no mechanical switchboard tie.
-- `CHWP-1` can connect to either chiller and `CHWP-2` can connect to either chiller.
-- Chillers are parallel rather than series, and CRAHs are parallel load branches.
-- The Chiller-1 condenser-water loop and Chiller-2 air-cooled circuit/fan-group architectures
-  exist correctly.
-- Required isolation, PICV, minimum-flow-bypass, and sensor/meter assets exist.
-- Frozen engineering values originate from one authority.
-- Static cooling/path capacity does not double count equipment.
-- Repeated solves produce the same projection and checksum where supported.
-- Existing MVP 0.2A, MVP 0.2B, and MVP 0.1 regressions remain green.
-- No React or browser dependency is required for kernel/model tests.
+- pump startup and flow proof;
+- lag-pump failover and preservation of a healthy chiller where flow recovers;
+- one- and two-chiller minimum-flow rules and second-pump requirement before a second chiller;
+- Chiller-1 condenser-flow permissives, CWP failure to Chiller-1 protection to Chiller-2
+  recovery, and CT fan derating before trip;
+- Chiller-2 one-circuit degraded operation, high-ambient derating, and high-ambient trip;
+- CRAH airflow proof, takeover, and PICV stuck/failure behavior;
+- CHWS-high and capacity-insufficient staging, 120-second stable destaging, and no automatic
+  failback;
+- rejected command versus failed start versus running trip;
+- critical versus supervisory sensor failure;
+- acknowledgement distinct from reset and clearing a failure distinct from reset;
+- first-out/correlation and simultaneous independent failures;
+- canonical reset, deterministic replay/checksum, and shared-kernel oscillation protection;
+- all MVP 0.2A, MVP 0.2B, MVP 0.2C, and MVP 0.1 regressions;
+- headless operation without React.
 
 ## Verification and completion
 
-Before implementation, provide a concise plan covering requirements, existing architecture,
-proposed source tree, definition authority, static model/projection changes, tests, risks, and
-explicit confirmation that 0.2D and later phases will not be implemented.
+Before implementation, provide a concise plan covering requirements, existing mechanical and
+shared-kernel architecture, proposed source tree, control/failure boundaries, tests, risks, and
+explicit confirmation that MVP 0.2E and later phases will not be implemented.
 
-Run all applicable verification commands with `npm.cmd`, fix failures introduced by the task, and
-report requirements, files, dependencies, tests, actual command results, limitations, and the next
-approved task. Do not implement MVP 0.2D or any later gate.
+Run all applicable verification using `npm.cmd`, fix failures caused by this task, and report
+requirements, files, dependencies, tests, actual command results, limitations, and the next
+approved task. Do not implement MVP 0.2E or any later gate.
