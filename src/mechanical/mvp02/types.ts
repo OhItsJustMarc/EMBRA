@@ -96,6 +96,46 @@ export interface Mvp02MechanicalEngineering {
   readonly crahReturnAirDesignF: 92;
   readonly crahPicvMaximumFlowGpm: 350;
   readonly mechanicalSwitchboardAmpacityA: 600;
+  /** Frozen MVP 0.2D dynamic values; controls import this authority directly. */
+  readonly controls: {
+    readonly pumpMinimumSpeedPercent: 30;
+    readonly pumpStartupSpeedPercent: 60;
+    readonly pumpMaximumSpeedPercent: 100;
+    readonly pumpRampPercentPerSecond: 10;
+    readonly pumpFlowProofMs: 3000;
+    readonly pumpLowFlowTripMs: 5000;
+    readonly chillerFlowProofMs: 3000;
+    readonly chillerLowFlowTripMs: 5000;
+    readonly chillerStartMs: 15000;
+    readonly chillerStartTimeoutMs: 20000;
+    readonly chillerHighChwsDelayMs: 10000;
+    readonly chillerStageDelayMs: 10000;
+    readonly chillerDestageStableMs: 120000;
+    readonly chillerPostFlowMs: 30000;
+    readonly chillerLoadingKwPerSecond: 10;
+    readonly chillerUnloadingKwPerSecond: 25;
+    readonly condenserFlowProofGpm: 450;
+    readonly condenserFlowProofMs: 3000;
+    readonly condenserLowFlowTripMs: 5000;
+    readonly condenserHighWarningMs: 10000;
+    readonly condenserHighTripMs: 10000;
+    readonly basinLowPercent: 30;
+    readonly basinLowLowPercent: 15;
+    readonly basinLowWarningMs: 10000;
+    readonly basinLowLowTripMs: 5000;
+    readonly chiller2CircuitStageMs: 10000;
+    readonly chiller2CircuitDestageMs: 60000;
+    readonly highAmbientWarningMs: 10000;
+    readonly highAmbientTripMs: 30000;
+    readonly crahMinimumFanSpeedPercent: 30;
+    readonly crahFanRampPercentPerSecond: 15;
+    readonly crahStartTimeoutMs: 10000;
+    readonly crahAirflowProofMs: 3000;
+    readonly crahMinimumAirflowCfm: 25000;
+    readonly crahValveRampPercentPerSecond: 20;
+    readonly crahValveDisagreementMs: 5000;
+    readonly crahCoolingLimitedMs: 10000;
+  };
   readonly electrical: {
     readonly chiller1MaximumKw: 120;
     readonly chiller1TypicalAtDesignKw: 111;

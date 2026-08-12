@@ -381,6 +381,8 @@ export interface DomainAdapter {
   stabilize?(state: RuntimeState): readonly DomainAction[];
   stabilizationSignature?(state: RuntimeState): string;
   alarmConditions?(state: RuntimeState): Readonly<Record<string, boolean>>;
+  /** Lets a domain retain an initiating correlation when a delayed condition changes an alarm. */
+  alarmCorrelationId?(state: RuntimeState, alarmId: string): string | undefined;
 }
 
 export interface StabilizationReport {

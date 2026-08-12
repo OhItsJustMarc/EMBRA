@@ -439,7 +439,14 @@ export function createSimulationKernel(
         causationId: origin.causationId,
         correlationId: schedule.correlationId ?? origin.correlationId,
       };
-      emit(events, 'scheduler.scheduled', origin, { item });
+      emit(
+        events,
+        'scheduler.scheduled',
+        schedule.correlationId === undefined
+          ? origin
+          : { ...origin, correlationId: schedule.correlationId },
+        { item },
+      );
     }
   }
 
@@ -760,9 +767,15 @@ export function createSimulationKernel(
             ? (domainAdapter?.alarmConditions?.(runtime)[definition.id] ?? false)
             : evaluateBooleanRule(definition.when, runtime);
         if (alarm.active !== shouldBeActive) {
-          emit(events, shouldBeActive ? 'alarm.activated' : 'alarm.cleared', origin, {
-            alarmId: definition.id,
-          });
+          const correlationId = domainAdapter?.alarmCorrelationId?.(runtime, definition.id);
+          emit(
+            events,
+            shouldBeActive ? 'alarm.activated' : 'alarm.cleared',
+            correlationId === undefined ? origin : { ...origin, correlationId },
+            {
+              alarmId: definition.id,
+            },
+          );
           changed = true;
         }
       }
