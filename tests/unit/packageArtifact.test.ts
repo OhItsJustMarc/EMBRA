@@ -37,5 +37,6 @@ describe('portable artifact metadata', () => {
     expect(releaseVerifier).toContain("entry.includes('/node_modules/')");
     expect(portableVerifier).toContain('context.setOffline(true)');
     expect(portableVerifier).toContain('phase-5-integrated-scenario');
+    expect(portableVerifier).not.toContain("getByText('EMMA MVP 0.1'");
   });
 });

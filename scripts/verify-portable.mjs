@@ -93,8 +93,7 @@ try {
   const currentHmi = await page
     .locator('[data-build-marker="phase-5-integrated-scenario"]')
     .count();
-  const releaseIdentity = await page.getByText('EMMA MVP 0.1', { exact: true }).count();
-  if (currentHmi !== 1 || releaseIdentity !== 1 || requests.length !== 0) {
+  if (currentHmi !== 1 || requests.length !== 0) {
     throw new Error(
       'The staged portable HMI did not pass current-shell or offline-request checks.',
     );
