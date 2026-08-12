@@ -1467,6 +1467,102 @@ test('renders live electrical alarm, timeline, and failure-injection panels', as
   await expect(page.getByRole('button', { name: 'Utility loss' })).toBeEnabled();
 });
 
+test('presents stable, explicit armed states for existing failure-injection commands', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+
+  const failurePanel = page.getByRole('region', { name: 'Failure injection' });
+  const armedCount = page.getByTestId('failure-armed-count');
+  const utilityLoss = failurePanel.getByRole('button', { name: /utility loss/i });
+  const generatorStartFail = failurePanel.getByRole('button', { name: /generator start fail/i });
+
+  await expect(armedCount).toHaveText('Available');
+  await expect(utilityLoss).toHaveAttribute('aria-pressed', 'false');
+  await expect(utilityLoss.locator('.failure-control__label')).toHaveText('Utility loss');
+  await expect(utilityLoss.locator('.failure-control__state')).toHaveText('Available');
+  await expect(utilityLoss.locator('.failure-control__indicator')).toBeVisible();
+
+  const initialBounds = await utilityLoss.boundingBox();
+  expect(initialBounds).not.toBeNull();
+  expect(initialBounds!.height).toBeGreaterThanOrEqual(44);
+
+  await utilityLoss.click();
+  await expect(armedCount).toHaveText('1 armed failure');
+  await expect(utilityLoss).toHaveAttribute('aria-pressed', 'true');
+  await expect(utilityLoss.locator('.failure-control__label')).toHaveText('Utility loss');
+  await expect(utilityLoss.locator('.failure-control__state')).toHaveText('Armed');
+  await expect(page.getByText('UPS on battery', { exact: true })).toBeVisible();
+
+  const armedBounds = await utilityLoss.boundingBox();
+  expect(armedBounds).not.toBeNull();
+  expect(armedBounds!.width).toBeCloseTo(initialBounds!.width, 1);
+  expect(armedBounds!.height).toBeCloseTo(initialBounds!.height, 1);
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).resolves.toBe(true);
+  await failurePanel.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('pass5-failure-controls-1920x1080.png') });
+
+  await generatorStartFail.click();
+  await expect(armedCount).toHaveText('2 armed failures');
+  await expect(generatorStartFail.locator('.failure-control__label')).toHaveText(
+    'Generator start fail',
+  );
+  await expect(generatorStartFail.locator('.failure-control__state')).toHaveText('Armed');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await failurePanel.scrollIntoViewIfNeeded();
+  const narrowGeometry = await failurePanel.locator('.failure-control').evaluateAll((controls) =>
+    controls.map((control) => {
+      const bounds = control.getBoundingClientRect();
+      const label = control.querySelector<HTMLElement>('.failure-control__label');
+      const state = control.querySelector<HTMLElement>('.failure-control__state');
+      if (label === null || state === null) throw new Error('Failure-control state is incomplete.');
+      return {
+        height: bounds.height,
+        insideViewport: bounds.left >= 0 && bounds.right <= window.innerWidth,
+        labelFits: label.scrollWidth <= label.clientWidth,
+        stateFits: state.scrollWidth <= state.clientWidth,
+      };
+    }),
+  );
+  expect(narrowGeometry.every((control) => control.height >= 44)).toBe(true);
+  expect(narrowGeometry.every((control) => control.insideViewport)).toBe(true);
+  expect(narrowGeometry.every((control) => control.labelFits && control.stateFits)).toBe(true);
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).resolves.toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('pass5-failure-controls-1280x800.png') });
+
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByTestId('interaction-selector').selectOption('touch');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).toHaveAttribute('data-interaction-mode', 'touch');
+  await failurePanel.scrollIntoViewIfNeeded();
+  await expect(utilityLoss).toHaveAttribute('aria-pressed', 'true');
+  await expect(utilityLoss.locator('.failure-control__state')).toHaveText('Armed');
+  expect(
+    await utilityLoss.evaluate((control) => control.getBoundingClientRect().height),
+  ).toBeGreaterThanOrEqual(44);
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).resolves.toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath('pass5-failure-controls-1920x1200-touch.png'),
+  });
+
+  await utilityLoss.click();
+  await expect(armedCount).toHaveText('1 armed failure');
+  await expect(utilityLoss).toHaveAttribute('aria-pressed', 'false');
+  await expect(utilityLoss.locator('.failure-control__state')).toHaveText('Available');
+  await generatorStartFail.click();
+  await expect(armedCount).toHaveText('Available');
+  await expect(generatorStartFail.locator('.failure-control__state')).toHaveText('Available');
+});
+
 test('routes electrical controls through the kernel and exposes rejection evidence', async ({
   page,
 }) => {

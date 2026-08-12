@@ -4916,3 +4916,72 @@ a:focus-visible,
   border-color: var(--state-alarm-text);
   background: color-mix(in srgb, var(--surface-1) 84%, var(--state-alarm) 16%);
 }
+
+/* Phase 6 — Claude Adoption Pass 5: visible, stable failure-arm state. */
+.failure-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  gap: var(--sp-2);
+  min-inline-size: 0;
+}
+
+.failure-controls .failure-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  gap: var(--sp-2);
+  align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--target-primary);
+  padding-inline: var(--sp-3);
+  text-align: start;
+}
+
+.failure-control__label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.failure-control__state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.failure-control__indicator {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--border-interactive);
+  border-radius: 999px;
+  background: var(--surface-1);
+}
+
+.failure-controls .failure-control[data-armed='true'] {
+  border-color: var(--state-warning);
+  background: color-mix(in srgb, var(--surface-1) 84%, var(--state-warning) 16%);
+}
+
+.failure-controls .failure-control[data-armed='true'] .failure-control__state {
+  color: var(--state-warning-text);
+}
+
+.failure-controls .failure-control[data-armed='true'] .failure-control__indicator {
+  border-color: var(--state-warning-text);
+  background: var(--state-warning);
+}
+
+.failure-panel__armed-count[data-armed='true'] {
+  border-color: var(--state-warning);
+  background: color-mix(in srgb, var(--surface-1) 84%, var(--state-warning) 16%);
+  color: var(--state-warning-text);
+}

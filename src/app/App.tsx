@@ -136,6 +136,12 @@ export function App(): React.JSX.Element {
   const timeline = isElectrical
     ? presentElectricalTimeline(electricalState)
     : presentMechanicalTimeline(electricalState);
+  const studioFailureControls = failureControls.filter(
+    (control) => control.studio === activeStudio,
+  );
+  const armedFailureCount = studioFailureControls.filter(
+    (control) => electricalState.failures[control.failureId].active,
+  ).length;
   const relatedAlarmTitle = activeAlarms[0]?.title ?? 'No active alarm';
   const recentEventTitle = timeline.at(-1)?.title ?? 'No event yet';
   const timelineScrollRef = useRef<HTMLOListElement | null>(null);
@@ -740,21 +746,34 @@ export function App(): React.JSX.Element {
                   <p className="technical-label">Training inputs</p>
                   <h2 id="failure-heading">Failure injection</h2>
                 </div>
-                <span className="panel-status">Available</span>
+                <span
+                  className="panel-status failure-panel__armed-count"
+                  data-armed={armedFailureCount > 0}
+                  data-testid="failure-armed-count"
+                  aria-live="polite"
+                >
+                  {armedFailureCount === 0
+                    ? 'Available'
+                    : `${armedFailureCount} armed failure${armedFailureCount === 1 ? '' : 's'}`}
+                </span>
               </div>
               <p className="failure-panel__description">
                 Activate or clear a deterministic failure in the active shared-kernel studio.
               </p>
               <div className="failure-controls" aria-label="Failure injection controls">
-                {failureControls
-                  .filter((control) => control.studio === activeStudio)
-                  .map((control) => (
+                {studioFailureControls.map((control) => {
+                  const armed = electricalState.failures[control.failureId].active;
+
+                  return (
                     <button
                       key={control.failureId}
+                      className="failure-control"
                       type="button"
                       data-primary-target
+                      data-armed={armed}
+                      aria-pressed={armed}
                       onClick={() => {
-                        const active = !electricalState.failures[control.failureId].active;
+                        const active = !armed;
                         submitCommand(
                           control.studio === 'electrical'
                             ? {
@@ -770,11 +789,14 @@ export function App(): React.JSX.Element {
                         );
                       }}
                     >
-                      {electricalState.failures[control.failureId].active
-                        ? `Clear ${control.label}`
-                        : control.label}
+                      <span className="failure-control__label">{control.label}</span>
+                      <span className="failure-control__state">
+                        <span className="failure-control__indicator" aria-hidden="true" />
+                        <span>{armed ? 'Armed' : 'Available'}</span>
+                      </span>
                     </button>
-                  ))}
+                  );
+                })}
               </div>
             </section>
           </section>
