@@ -1,96 +1,144 @@
-# EMMA MVP 0.1 — Critical Facilities Lab
+# EMBRA
 
-**EMMA** means **Electrical & Mechanical Mastery Application**. This is an offline,
-browser-only training simulator for a fixed critical-facilities electrical and chilled-water
-train. It is a training aid, not a facility design tool, operating procedure, or control system.
+EMBRA is an offline, browser-based training simulator for fixed critical-facilities electrical and
+chilled-water systems. Learners operate a deterministic facility model, inject faults, observe
+automation, and investigate alarms and causal events without touching a live plant.
 
-The application has one authoritative source tree: `src/`. Vite development, production build,
-preview, browser tests, and portable packaging all consume that source tree or its generated
-`dist/` output. The portable package contains the production build only; it does not contain
-Node.js, a backend, or source/tooling directories.
+EMBRA is training software. It is not an operating procedure, facility controller, facility-design
+tool, or substitute for qualified engineering judgment.
 
-## MVP capabilities
+## EMBRA 1.0 capabilities
 
-- Fixed Electrical Studio: utility, breakers, transformer, generator, UPS, loads, alarms, and
-  deterministic transfer behavior.
-- Fixed Mechanical Studio: pump, valve, chiller, CRAH, restart behavior, alarms, and failures.
-- Integrated Utility Failure scenario with shared correlation, milestones, replay, checksum, and
-  JSON audit export.
-- A React-free shared simulation kernel with simulation-time timers, immutable events,
-  deterministic replay, reset, snapshots, checksums, and oscillation protection.
-- Responsive SCADA HMI, ten persisted colorways, light/dark/system appearance, reduced/off motion,
-  touch interaction mode, keyboard navigation, visible focus, and 44 px primary targets.
-- Service-worker-backed offline reload with no required external runtime requests.
+- Electrical and Mechanical Studios backed by one shared, headless simulation kernel.
+- Fixed engineering diagrams, selectable equipment, operator faceplates, keyboard navigation, and
+  touch-viable controls.
+- A dark-only SCADA interface with persisted colorway, motion, and interaction preferences.
+- Simulation-time Run, Pause, Step, speed, and Reset controls. State changes use typed commands
+  and immutable events.
+- Offline operation after the initial local load, with no required external runtime requests.
+- A portable Windows package that runs locally without Node.js or an internet connection.
 
-The training values and fixed behavior are documented in
-[`docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md`](docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md),
-[`docs/PHASE_4_MECHANICAL_STUDIO_LOGIC.md`](docs/PHASE_4_MECHANICAL_STUDIO_LOGIC.md), and
-[`docs/PHASE_5_INTEGRATED_SCENARIO.md`](docs/PHASE_5_INTEGRATED_SCENARIO.md).
+## Electrical Studio
 
-## Development and production preview
+The fixed electrical one-line includes Utility A, Main Breaker A, Transformer A, Critical Bus A,
+Generator A, Generator Breaker A, UPS A, Critical Load, and Mechanical Distribution.
 
-Prerequisites for repository work: Node.js 20.19+ with npm, Python 3.11+, and Playwright Chromium
-(`npx playwright install chromium` if needed).
+Learners can inspect commanded, physical, indicated, and controller-observed equipment states;
+review permissives, interlocks, timers, alarms, and recent events; and operate supported
+electrical controls. The model covers conductive paths, energization, source capacity and loading,
+breaker interlocks, generator transfer, UPS battery support, overloads, and electrical failures.
 
-```powershell
-npm.cmd ci
-npm.cmd run build
-npm.cmd run preview
-```
+## Mechanical Studio
 
-Vite prints the preview address (normally `http://127.0.0.1:4173`). Use `Ctrl+C` to stop it. The
-development server is available with `npm.cmd run dev`; it and preview are expected to render the
-same HMI because both use the same `src/` tree and Vite configuration.
+The fixed chilled-water P&ID includes Mechanical Distribution, Chilled-Water Pump 1, Chiller 1,
+Chilled-Water Supply, Control Valve, CRAH 1, and Chilled-Water Return.
 
-## Portable quick start
+The model represents electrical dependency, pump/valve/chiller/CRAH states, flow and cooling
+availability, restart automation, equipment failures, alarms, and event history. It is a fixed,
+deterministic training model—not a hydraulic or thermodynamic calculation.
 
-1. Create or obtain `release/critical-facilities-lab-mvp-0.1.zip` and its adjacent
-   `critical-facilities-lab-mvp-0.1.zip.sha256` checksum file.
-2. Extract the ZIP to a normal user-writable folder outside this repository. Paths with spaces are
+## Integrated Scenario
+
+The Integrated Utility Failure scenario coordinates the electrical transfer and mechanical restart
+sequence. It tracks nine milestones from utility loss and UPS support through generator-backed
+power, pump flow, chiller availability, CRAH cooling, and stable emergency operation.
+
+The nominal scenario keeps the Critical Load supported while usable UPS battery capacity is
+available. Scenario state, event evidence, reset, deterministic replay, checksum, and JSON log
+export are available in the application.
+
+## Failure injection, alarms, and events
+
+Use Failure Injection controls to activate and clear the existing electrical and mechanical
+training faults. Active conditions evaluate through the shared alarm engine; alarms can be
+acknowledged and clear when their underlying condition clears.
+
+The Event Timeline shows immutable, time-ordered evidence for commands, equipment changes,
+controller transitions, failures, alarms, and scenario milestones. It preserves causation and
+correlation information for diagnosis.
+
+## Deterministic simulation
+
+The React interface renders read-only projections and sends typed commands to the shared kernel.
+The kernel owns simulation time, scheduling, timers, rules, controllers, alarms, failures,
+snapshots, reset, replay, checksums, stabilization, and oscillation protection.
+
+Given the same initial state and commands, EMBRA produces the same state and event order. Reset
+clears facility/scenario failures and alarms while preserving presentation preferences.
+
+## Offline operation
+
+The production application is a browser-only PWA. On the first local load, allow the service
+worker to finish caching the production shell. Subsequent reloads work offline and do not require
+external runtime requests.
+
+If an update appears to show an older interface, close EMBRA browser tabs, clear site data
+(including service-worker registrations and caches) for `127.0.0.1`, reopen the current package,
+and reload once while the launcher is running. Avoid browser private mode when testing
+persistence, because it can limit IndexedDB.
+
+## Portable Windows distribution
+
+The release artifact is `critical-facilities-lab-mvp-0.1.zip`. It contains the production
+application, service worker, a loopback-only Python static server, Windows launchers, a
+desktop-shortcut installer, and distribution guidance. It does not contain source code, tests, a
+Node.js runtime, or a backend.
+
+### Install and extract
+
+1. Obtain the ZIP and its adjacent `.sha256` checksum file.
+2. Optionally verify the download:
+
+   ```powershell
+   Get-FileHash critical-facilities-lab-mvp-0.1.zip -Algorithm SHA256
+   ```
+
+   Compare the result with `critical-facilities-lab-mvp-0.1.zip.sha256`.
+
+3. Extract the ZIP to a normal user-writable folder outside this repository. Paths with spaces are
    supported.
-3. On Windows, double-click `launch.bat`. On macOS/Linux, run `sh launch.sh`.
-4. Open `http://127.0.0.1:8000/` if the browser does not open automatically.
-5. Keep the launcher window open. Press `Ctrl+C` or close that window to stop the local server.
+4. Ensure Python 3 is available as `py -3` or `python`. Node.js is not required.
 
-The Windows shortcut is optional: run `Install Desktop Shortcut.bat` after extraction. If the
-extracted folder moves, run the installer again. Python 3 is required (`py -3` or `python` on
-Windows; `python3` on macOS/Linux); Node.js is not required for the portable application.
+### Launch
 
-Validate an artifact before distribution:
+1. Open the extracted `critical-facilities-lab` folder.
+2. Double-click `launch.bat`.
+3. In a browser, open `http://127.0.0.1:8000/`.
 
-```powershell
-npm.cmd run package
-npm.cmd run verify:release
-Get-FileHash release\critical-facilities-lab-mvp-0.1.zip -Algorithm SHA256
-```
+The current Windows launcher starts the attached local server, but **does not automatically open a
+browser** and does not stop when a browser tab/window closes. The command window remains the
+server lifecycle owner.
 
-The hash must match the single SHA-256 line in the generated `.sha256` file. See
-[`docs/PORTABLE_DISTRIBUTION.md`](docs/PORTABLE_DISTRIBUTION.md) for launch, shutdown, cache, and
-port-recovery details.
+To create a desktop shortcut, run `Install Desktop Shortcut.bat` after extraction. Recreate the
+shortcut if the extracted folder is moved.
 
-## Offline and recovery guidance
+### Shutdown and port recovery
 
-- First load while online/local-server-connected so the service worker can cache the production
-  shell. Subsequent reloads work offline; Electrical Studio, Mechanical Studio, the scenario,
-  themes, local preferences, alarms, events, reset, and replay remain local.
-- The app makes no required external runtime request. Do not use browser privacy mode when testing
-  persistence, because that mode can limit IndexedDB.
-- If an older package appears after an update, close all EMMA tabs, unregister the old service
-  worker/clear site data for `127.0.0.1`, reopen the current package, and reload once while the
-  launcher is running. The current worker removes stale caches automatically.
-- If port 8000 is already in use, close the other local application or process identified by the
-  launcher diagnostic, then launch again. The server is intentionally bound only to `127.0.0.1`.
-- Invalid, missing, blocked, or corrupted UI preferences fall back to safe defaults. Simulation
-  reset clears facility/scenario failures and alarms while retaining presentation preferences.
+Press `Ctrl+C` in the launcher window or close that window to stop the attached server and release
+port 8000. Closing the browser alone does not stop the server.
 
-## Scope and limitations
+If port 8000 is already in use, close the other local process and launch again. The server binds
+only to `127.0.0.1`; it does not expose EMBRA on the network.
 
-MVP 0.1 deliberately omits thermal/rack/Data Hall modelling, hydraulic physics, procedures,
-assessment/scoring, topology editing, multiple-train optimization, synchronization switching,
-cloud/backend services, multiplayer, and 3D rendering. It must not be used to operate equipment or
-make engineering decisions. Review the fixed training assumptions before using it in instruction.
+## Supported display and device targets
 
-## Verification and release evidence
+The responsive operator workspace is verified for:
+
+- 1280 × 800 tablet layout, including Android-tablet touch use
+- 1366 × 768, 1536 × 864, 1920 × 1080, and 1920 × 1200 desktop layouts
+- QHD, 4K, and ultrawide desktop sanity checks
+
+Primary touch controls are approximately 44 CSS pixels where practical. Keyboard focus is visible,
+and standard operator paths do not require hover or right-click interaction.
+
+## Release quality
+
+The accepted release gate includes strict TypeScript checking, linting, formatting, a clean
+dependency installation and security audit, 84 Vitest tests, 2 asset tests, 6 packaged-server
+tests, 56 Playwright browser tests, production build and PWA checks, portable archive/checksum
+verification, portable offline reload, and Windows launcher lifecycle coverage.
+
+For repository verification:
 
 ```powershell
 npm.cmd ci
@@ -107,13 +155,23 @@ npm.cmd run verify:portable
 python -m unittest discover -s tests/server -v
 ```
 
-The release-candidate matrix, manual device/pilot checklist, dependency posture, and known
-limitations are in [`docs/RELEASE_CANDIDATE_CHECKLIST.md`](docs/RELEASE_CANDIDATE_CHECKLIST.md).
+## Operational-training scope and limitations
 
-## Additional documentation
+EMBRA uses fixed training assumptions and deliberately excludes thermal, rack, Data Hall,
+hydraulic, refrigerant, CFD, and facility-design modelling. It also excludes procedures,
+assessment/scoring, instructor tooling, scenario authoring, topology editing, synchronization or
+automatic transfer switching, cloud/backend services, multiplayer, and 3D rendering.
 
-- [`CURRENT_TASK.md`](CURRENT_TASK.md) — active authorized work.
-- [`HANDOFF_STATE.md`](HANDOFF_STATE.md) — accepted-phase history and handoff.
-- [`docs/MVP_0_1_SCOPE.md`](docs/MVP_0_1_SCOPE.md) — product boundary.
-- [`docs/ACCEPTANCE_CRITERIA.md`](docs/ACCEPTANCE_CRITERIA.md) — acceptance criteria.
-- [`docs/adr`](docs/adr) — architecture decisions.
+Do not use EMBRA to operate equipment, commission a facility, design a facility, or make
+engineering decisions.
+
+## Detailed documentation
+
+- [Portable distribution](docs/PORTABLE_DISTRIBUTION.md)
+- [Release-candidate checklist](docs/RELEASE_CANDIDATE_CHECKLIST.md)
+- [Electrical Studio Logic](docs/PHASE_3_ELECTRICAL_STUDIO_LOGIC.md)
+- [Mechanical Studio Logic](docs/PHASE_4_MECHANICAL_STUDIO_LOGIC.md)
+- [Integrated Scenario](docs/PHASE_5_INTEGRATED_SCENARIO.md)
+- [MVP scope](docs/MVP_0_1_SCOPE.md)
+- [Acceptance criteria](docs/ACCEPTANCE_CRITERIA.md)
+- [Architecture decisions](docs/adr)

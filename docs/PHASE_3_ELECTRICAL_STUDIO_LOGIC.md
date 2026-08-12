@@ -161,7 +161,7 @@ test artifacts, not committed marketing screenshots.
 
 The Phase 3 electrical presentation keeps its existing SCADA shell and separates its operational
 context from display preferences. At ordinary workstation widths the header uses a three-region,
-two-tier grid: the EMMA wordmark and facility name span both rows; concise View, Mode, Simulation,
+two-tier grid: the EMBRA wordmark and facility name span both rows; concise View, Mode, Simulation,
 Time, and Alarms readouts occupy the center of the first row; Colorway, Appearance, Motion, and
 Interaction Mode occupy the aligned center of the second; and the Run, Pause, Step, Reset, and speed
 cluster spans both rows on the right. The active studio appears only in View, rather than being

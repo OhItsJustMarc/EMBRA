@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMBRA — giving the brand swap to Codex</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+:root{--void:#070C13;--panel:#0E1822;--card:#131F2B;--line:#2A3847;--soft:#1A2531;
+ --fg:#EEF4FA;--fg2:#B6C3D0;--fg3:#7E8E9E;--gold:#FFC233;--live:#3FE08F;--alarm:#FF5C5C;
+ --mono:ui-monospace,"JetBrains Mono","SF Mono",Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--void);color:var(--fg2);font:18px/1.68 Inter,system-ui,sans-serif;
+ padding:0 22px 100px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:800px;margin:0 auto}
+header{padding:52px 0 26px}
+.lk{display:flex;align-items:center;gap:18px}
+.lk svg{width:46px;height:46px}
+.lk .nm{font-size:21px;font-weight:700;letter-spacing:.16em;color:var(--fg)}
+h1{font-size:clamp(31px,4.8vw,44px);font-weight:650;letter-spacing:-.03em;color:var(--fg);
+ line-height:1.09;margin:22px 0 14px}
+.lede{font-size:19px;max-width:62ch}
+.time{display:inline-flex;align-items:center;font-family:var(--mono);font-size:12px;
+ letter-spacing:.16em;text-transform:uppercase;color:var(--gold);border:1px solid rgba(255,194,51,.4);
+ background:rgba(255,194,51,.07);border-radius:4px;padding:0 12px;height:28px;margin-top:20px}
+.note{border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:0 6px 6px 0;
+ background:var(--panel);padding:19px 23px;margin:28px 0}
+.note.warn{border-left-color:var(--alarm)}
+.note b{color:var(--fg)} .note p{font-size:17px} .note p+p{margin-top:10px}
+.step{margin-top:44px;padding-top:32px;border-top:1px solid var(--soft)}
+.num{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;
+ border-radius:10px;background:var(--gold);color:#0B131C;font-weight:700;font-size:20px;
+ font-family:var(--mono)}
+.step h2{font-size:27px;font-weight:650;color:var(--fg);letter-spacing:-.022em;margin:16px 0 6px;line-height:1.2}
+.step .sub{font-size:16px;color:var(--fg3)}
+.step ol{margin:18px 0 0;padding-left:24px} .step ol>li{margin:11px 0;font-size:17.5px}
+.step li b{color:var(--fg);font-weight:600}
+.paths{border:1px solid var(--line);border-radius:8px;background:#04080E;margin-top:18px;overflow:hidden}
+.paths table{width:100%;border-collapse:collapse;font-size:14.5px}
+.paths td{padding:12px 16px;border-bottom:1px solid var(--soft);vertical-align:top}
+.paths tr:last-child td{border-bottom:0}
+.paths td:first-child{font-family:var(--mono);color:var(--fg);width:47%}
+.paths td:last-child{font-family:var(--mono);color:var(--gold)}
+.copy{position:relative;margin:20px 0 0;border:1px solid var(--line);border-radius:8px;
+ background:#04080E;overflow:hidden}
+.copy .bar{display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--panel);
+ border-bottom:1px solid var(--line)}
+.copy .bar span{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg3)}
+.copy button{margin-left:auto;font:inherit;font-size:13px;font-weight:600;padding:7px 15px;
+ border-radius:5px;border:1px solid var(--gold);background:var(--gold);color:#0B131C;cursor:pointer}
+.copy button.done{background:var(--live);border-color:var(--live)}
+.copy pre{padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;
+ line-height:1.7;color:var(--fg2);white-space:pre-wrap}
+.check{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:20px 24px;margin-top:20px}
+.check h4{font-size:15px;color:var(--live);font-weight:650;margin-bottom:10px}
+.check ul{margin:0;padding-left:22px} .check li{font-size:16.5px;margin:7px 0}
+footer{margin-top:60px;padding-top:30px;border-top:1px solid var(--soft);font-size:16px;color:var(--fg3)}
+footer b{color:var(--fg2)}
+</style></head><body><div class="wrap">
+
+<header>
+  <div class="lk"><svg viewBox="0 0 100 100">
+    <rect x="13" y="15" width="17" height="70" fill="#FFC233"/>
+    <rect x="13" y="15" width="74" height="17" fill="#FFC233"/>
+    <rect x="13" y="68" width="74" height="17" fill="#FFC233"/>
+    <rect x="13" y="41.5" width="30" height="17" fill="#FFC233"/>
+    <rect x="57" y="41.5" width="20" height="17" fill="#FFC233"/>
+    <rect x="46.5" y="38" width="7" height="24" fill="#3D6DFF"/></svg>
+    <span class="nm">EMBRA</span></div>
+  <h1>Putting the new mark in the app.</h1>
+  <p class="lede">Six steps. You copy files into the repo, then Codex does the wiring.
+  Every block has a <b style="color:var(--fg)">Copy</b> button.</p>
+  <div class="time">About 15 minutes + Codex run time</div>
+</header>
+
+<div class="note">
+  <p><b>Before you start:</b> download <b>EMBRA-app-brand.zip</b> from this chat and unzip it.
+  You'll be copying its contents into your repo by hand — Codex can't reach files that aren't
+  in the repository.</p>
+</div>
+
+<div class="step">
+  <span class="num">1</span>
+  <h2>Finish and commit what you're working on</h2>
+  <p class="sub">You have uncommitted work. Get it safe before adding anything.</p>
+  <ol>
+    <li>Finish your current change on <b>phase6-uiux-claude-adoption</b>.</li>
+    <li>Commit it. Any message is fine — you just want a clean slate.</li>
+    <li>Stay on that branch. This is a UI change, so it belongs here, not on master.</li>
+  </ol>
+  <div class="note warn">
+    <p><b>This is different from the identity task.</b> That one goes on master because naming
+    and docs are cross-cutting. This one is UI work and fits your current branch. Don't mix them
+    into a single change.</p>
+  </div>
+</div>
+
+<div class="step">
+  <span class="num">2</span>
+  <h2>Copy the files into the repo</h2>
+  <p class="sub">Drag and drop in Explorer. Exact destinations below.</p>
+  <div class="paths"><table>
+    <tr><td>EmbraMark.tsx</td><td>src/app/components/</td></tr>
+    <tr><td>CODEX-TASK-swap-brand.md</td><td>repo root (next to AGENTS.md)</td></tr>
+    <tr><td>favicon.ico</td><td>public/</td></tr>
+    <tr><td>favicon-32.png</td><td>public/</td></tr>
+    <tr><td>apple-touch-icon-180.png</td><td>public/</td></tr>
+    <tr><td>embra-tile-192.png</td><td>public/</td></tr>
+    <tr><td>embra-tile-512.png</td><td>public/</td></tr>
+    <tr><td>embra-maskable-512.png</td><td>public/</td></tr>
+    <tr><td>embra-command-gold.svg</td><td>public/</td></tr>
+    <tr><td>embra-command-gold-small.svg</td><td>public/</td></tr>
+  </table></div>
+  <div class="note">
+    <p><b>Don't delete anything yet.</b> Leave the existing <span style="font-family:var(--mono)">emma-*.png</span>
+    files and <span style="font-family:var(--mono)">EmmaBrand.tsx</span> exactly where they are.
+    Codex removes the component; the images stay until a later task, because a test asserts they exist.</p>
+  </div>
+</div>
+
+<div class="step">
+  <span class="num">3</span>
+  <h2>Commit the new files</h2>
+  <p class="sub">Codex works from what's committed. Untracked files are easy to lose.</p>
+  <ol>
+    <li>Stage and commit everything you just copied.</li>
+    <li>Message: <b>"Add EMBRA mark component and browser icons"</b></li>
+  </ol>
+</div>
+
+<div class="step">
+  <span class="num">4</span>
+  <h2>Give Codex the task</h2>
+  <p class="sub">New task, same project, same branch.</p>
+  <ol>
+    <li>Start a <b>new task</b> in Codex (not a continuation of an old thread).</li>
+    <li>Make sure it's pointed at <b>phase6-uiux-claude-adoption</b>.</li>
+    <li>Copy the block below and send it.</li>
+  </ol>
+  <div class="copy"><div class="bar"><span>Paste into Codex</span>
+    <button onclick="cp(this,'p1')">Copy</button></div>
+<pre id="p1">Read CODEX-TASK-swap-brand.md in the repo root and execute it.
+
+Summary of intent, in case the file is unclear:
+
+The EmmaBrand component loads PNGs from /assets/brand/emma-*.png. That cannot support the new mark, because the mark's break element carries live system state and must be recolourable at runtime — as raster it would need one file per state per colorway.
+
+src/app/components/EmbraMark.tsx has already been added. It renders inline SVG, exports EmbraMark and EmbraLockup, and reads --brand-structure and --brand-terminal so it follows the active colorway.
+
+Replace all EmmaBrand usages with EmbraMark or EmbraLockup, delete EmmaBrand.tsx, update any test asserting data-testid="emma-brand", and swap the favicon and PWA icons to the new files now in public/.
+
+Do NOT delete public/assets/brand/emma-*.png, scripts/generate_brand_assets.py, tests/assets/test_brand_assets.py, or project-input/branding/ in this task. The asset test gates the release checklist and would fail. Removing those is a separate task.
+
+If --brand-structure and --brand-terminal do not exist in styles.css, add them to :root and to each colorway block — structure colours only. Do not put status colours inside a colorway block.
+
+Show me the diff before applying.</pre></div>
+</div>
+
+<div class="step">
+  <span class="num">5</span>
+  <h2>Review the diff</h2>
+  <p class="sub">Three things to actually look at.</p>
+  <ol>
+    <li><b>styles.css</b> — check that any new <span style="font-family:var(--mono)">--brand-*</span>
+      tokens are structure colours only. If a <span style="font-family:var(--mono)">--state-*</span>
+      value has been pasted inside a colorway block, reject it.</li>
+    <li><b>The tests</b> — the old <span style="font-family:var(--mono)">emma-brand</span> testid
+      should be updated, not deleted along with the assertion it was checking.</li>
+    <li><b>index.html and the manifest</b> — icon paths should point at the new files in
+      <span style="font-family:var(--mono)">public/</span>.</li>
+  </ol>
+</div>
+
+<div class="step">
+  <span class="num">6</span>
+  <h2>Check it worked</h2>
+  <p class="sub">Run the app and look.</p>
+  <ol>
+    <li><span style="font-family:var(--mono)">npm run dev</span></li>
+    <li>Look at the header — the mark should be there in gold with a blue break.</li>
+    <li>Change the <b>Colorway</b> dropdown. The mark's E changes colour; the break stays blue.</li>
+    <li><span style="font-family:var(--mono)">npm run test</span> and
+      <span style="font-family:var(--mono)">npm run test:e2e</span></li>
+  </ol>
+  <div class="check"><h4>✓ Working correctly</h4>
+    <ul>
+      <li>Mark visible in the header, no console errors</li>
+      <li>Switching colorway recolours the E only</li>
+      <li>Browser tab shows the new favicon</li>
+      <li>All tests pass, including the offline reload spec</li>
+    </ul>
+  </div>
+  <div class="note warn">
+    <p><b>If the mark is invisible</b>, the colorway tokens didn't get added — the component falls
+    back to hard-coded gold, so invisible means something else is wrong, most likely it's rendering
+    at zero size. Check the <span style="font-family:var(--mono)">size</span> prop is being passed.</p>
+  </div>
+</div>
+
+<footer>
+  <p><b>Still outstanding after this:</b> retiring the old <span style="font-family:var(--mono)">emma-*.png</span>
+  assets, the generator script and the asset test — one task, done together so nothing goes red.
+  And the identity task on master, when you get to it.</p>
+</footer>
+</div>
+<script>
+function cp(btn,id){
+  const t=document.getElementById(id).innerText;
+  navigator.clipboard.writeText(t).then(()=>{
+    const o=btn.textContent; btn.textContent='Copied ✓'; btn.classList.add('done');
+    setTimeout(()=>{btn.textContent=o;btn.classList.remove('done')},1800);
+  }).catch(()=>{ btn.textContent='Select & copy'; });
+}
+</script></body></html>
